@@ -20,21 +20,28 @@ Values are what each check prints in the broken lab and after the fix, measured 
 
 ### t1-hop
 
-Needs `hop=r2` and `dev=eth2` in `/root/results/m4-hop.txt` (any case), and at least one retransmitted segment on h1,
-so a file written before any traffic fails. Broken: `hop_ok=0`. Fixed: `hop_ok=1`.
+Needs `hop=r2` and `dev=eth2` in `/root/results/m4-hop.txt` (any case), and at least 20 segments resent by h1 that
+did not come from the checks' own transfers (`t2-clean` records its share in `/run/m4/check-retrans`). A file
+written without sending anything fails. Broken: `hop_ok=0`. Fixed: `hop_ok=1`.
 
 ### t1-retrans
 
-Needs `retrans=` to be at least 1 and at most h1's live `TcpRetransSegs`. Any count the learner read passes, because
-the counter only grows. Broken: `retrans_ok=0`. Fixed: `retrans_ok=1`.
+Needs `retrans=` to be at least 20 and at most h1's live `TcpRetransSegs`, and the same 20 segments of the learner's
+own as `t1-hop`. The count may include what the checks resent, so a learner who reads the total after a `lab check`
+still passes. Broken: `retrans_ok=0`. Fixed: `retrans_ok=1`.
 
 ### t2-clean
 
-Sends at least 4 MiB to h2's port 5202, capped at 100 Mbit/s, and divides the retransmitted segments by the segments
-that arrived (bytes received / 1448). Under loss iperf3 ends the test with data still queued, so bytes sent would
-understate the rate. With `-b`, iperf3 can overshoot the size, up to about 12 MiB in one second. Threshold 1.0.
-Measured over 12 broken runs: 4.59 to 6.60. Over 15 fixed runs: 0.00 to 0.02. `NA` means the transfer did not run
-(port busy, or a path that passes no data).
+Moves at least 4 MiB between h1 and h2 on port 5202 in each direction (`iperf3` and `iperf3 -R`), capped at
+100 Mbit/s, and divides the sender's retransmitted segments by the segments that arrived (bytes received / 1448).
+Each direction runs twice and the lower value counts; the check prints the worse direction. Under loss iperf3 ends
+the test with data still queued, so bytes sent would understate the rate. With `-b`, iperf3 can overshoot the size,
+up to about 12 MiB in one second. A run counts only if h1 has no added `ip rule` and routes to h2 through r1 on `eth1`, the segment size is
+1448, and (toward h2) the round trip is 2 ms or more, so it crossed the WAN delay. Threshold 1.0.
+
+Broken: 4.54 to 5.27 toward h2, 0.00 to 0.01 toward h1. Fixed: 0.00 to 0.02 both ways. Loss of 5% moved to the
+return direction measured 5.52, and on h2 4.39. `NA` means a transfer did not run as above (port busy, a path that
+passes no data, a changed route or MTU).
 
 ### t2-wan
 
@@ -43,17 +50,21 @@ Needs netem at the root of r1's `eth2` with a delay of 1 ms or more and no loss 
 
 ### t2-path
 
-Needs no netem loss above zero on any r2 interface (random, state or Gilbert-Elliott), `ip_forward=1` and a
-non-zero `IpForwDatagrams`. Broken: `path_ok=0`. Fixed: `path_ok=1`. Drops made some other way (an `nft` rule, loss
-on r1 or h1) are caught by `t2-clean`: measured 3.95 to 5.84.
+Runs on r2. Needs no netem loss, corruption or duplication on any interface, no `tc` filter that drops, no `drop` or
+`reject` anywhere in the `nft` ruleset, `ip_forward=1`, forwarded packets, only the three default `ip rule` entries, and both directions routed between r2's
+lab interfaces (not over `eth0`). Broken: `path_ok=0`. Fixed: `path_ok=1`. The packet count only shows that r2 has
+forwarded something; `t2-clean` is what proves the transfer works.
 
 ## Sim pitfalls
 
 - `nstat` without `-a` prints the change since the last run, so a second run can show nothing.
 - The queue drops only on egress: `tc -s qdisc` on the sending interface, not the receiving one.
 - Offloads are off on the lab links; with them on, one drop could remove many segments at once.
-- A check's own transfer adds to h1's `TcpRetransSegs` while the loss is there.
+- A check's own transfers add to h1's `TcpRetransSegs` while the loss is there.
 - Port 5202 is for the checks; a learner test on it can make `t2-clean` report `NA`.
+- Learners are root on every node. The checks catch common shortcuts (a made-up results file, loss moved elsewhere,
+  drop rules, other routes, a changed MTU), not deliberate impersonation: another node's address added somewhere, a
+  proxy posing as h2, edited counter files or replaced tools.
 
 ## If stuck
 

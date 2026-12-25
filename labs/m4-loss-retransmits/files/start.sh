@@ -24,7 +24,7 @@ data_link() {
 
 sysctl -qw net.ipv6.conf.all.disable_ipv6=1
 sysctl -qw net.ipv6.conf.default.disable_ipv6=1
-mkdir -p /root/results
+mkdir -p /root/results /run/m4
 
 case "$node" in
 h1)
@@ -54,8 +54,9 @@ h2)
 	data_link eth1
 	ip addr replace 10.0.2.1/24 dev eth1
 	ip route replace 10.0.0.0/16 via 10.0.2.254 dev eth1
-	iperf3 -s -D -p 5201
-	iperf3 -s -D -p 5202
+	for port in 5201 5202; do
+		setsid -f iperf3 -s -p "$port" --rcv-timeout 5000 </dev/null >>"/var/log/iperf3-$port.log" 2>&1
+	done
 	;;
 *)
 	echo "unknown node $node" >&2

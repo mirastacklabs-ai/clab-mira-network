@@ -41,10 +41,10 @@ checks:
       number: {regex: '^retrans_ok=([0-9]+)', op: "==", value: 1}
     hints:
       - "h1 is the sender, so h1 is where TCP counts what it had to send again. Send something first."
-      - "`nstat -az TcpRetransSegs` is the count for the whole host; add it to /root/results/m4-hop.txt as `retrans=<n>`."
+      - "h1 keeps a host-wide count of resent segments among its `nstat` counters. Record it in the results file, in the format the task sheet shows."
   - id: t2-clean
     task: t2
-    desc: a transfer from h1 to h2 resends less than 1% of its segments
+    desc: transfers between h1 and h2, each way, resend less than 1% of their segments
     node: h1
     cmd: sh /opt/lab/check-clean.sh
     timeout: 30s
@@ -65,27 +65,28 @@ checks:
       - "r1's link to r2 is the WAN and its delay belongs there. If you removed it, put the same delay back on r1's eth2."
   - id: t2-path
     task: t2
-    desc: r2 forwards the traffic and drops none of it on purpose
+    desc: the path still forwards the traffic and nothing added to it discards packets
     node: r2
     cmd: sh /opt/lab/check-path.sh
     expect:
       number: {regex: '^path_ok=([0-9]+)', op: "==", value: 1}
     hints:
-      - "r2 has to stay a router: check `sysctl net.ipv4.ip_forward` and `tc qdisc show`."
-      - "No netem on r2 may carry a `loss` setting. A queue with only loss can simply be deleted."
+      - "The hop you found in task 1 has to stay a router: check `sysctl net.ipv4.ip_forward` and `ip route` there."
+      - "On that hop, look at everything that can discard or damage a packet: `tc qdisc show`, `tc filter show` and `nft list ruleset`."
 solution:
   - task: t1
     node: h1
-    timeout: 60s
+    timeout: 120s
     cmd: |-
       n=0
-      for i in $(seq 1 10); do
+      for i in $(seq 1 4); do
         timeout 10 iperf3 -c 10.0.2.1 -p 5201 -n 4M -b 100M >/dev/null 2>&1 || true
         n=$(nstat -asz TcpRetransSegs | awk '$1 == "TcpRetransSegs" { print $2 }')
-        [ "${n:-0}" -ge 1 ] && break
+        own=$(awk '{ s += $1 } END { print s + 0 }' /run/m4/check-retrans 2>/dev/null)
+        [ $((${n:-0} - ${own:-0})) -ge 20 ] && break
         sleep 1
       done
-      [ "${n:-0}" -ge 1 ] || { ip route; ip neigh; ss -ti; nstat -asz TcpRetransSegs; exit 1; }
+      [ $((${n:-0} - ${own:-0})) -ge 20 ] || { ip route; ip neigh; ss -ti; nstat -asz TcpRetransSegs; exit 1; }
       printf 'hop=r2\ndev=eth2\nretrans=%s\n' "$n" > /root/results/m4-hop.txt
   - task: t2
     node: r2
