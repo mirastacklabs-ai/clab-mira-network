@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+# M1: two hosts and one router. Faults start in files/start.sh (spoilers).
+name: m1-interfaces-routes
+topology:
+  defaults:
+    kind: linux
+    image: ghcr.io/mirastacklabs-ai/mira-network-node:0.1.0
+    image-pull-policy: IfNotPresent
+    binds:
+      - files:/opt/lab:ro
+  nodes:
+    h1:
+      exec:
+        - sh /opt/lab/start.sh h1
+    r1:
+      exec:
+        - sh /opt/lab/start.sh r1
+    h2:
+      exec:
+        - sh /opt/lab/start.sh h2
+  links:
+    - endpoints: ["h1:eth1", "r1:eth1"]
+      mtu: 1500
+    - endpoints: ["r1:eth2", "h2:eth1"]
+      mtu: 1500

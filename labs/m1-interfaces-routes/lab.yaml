@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: Apache-2.0
+id: m1-interfaces-routes
+module: M1
+title: Interfaces, routes, ARP
+summary: Trace a packet from one host through a router to another, and find why it does not arrive.
+topology: m1-interfaces-routes.clab.yml
+telemetry: false
+ready:
+  timeout: 120s
+  probes:
+    - node: h1
+      cmd: 'test -f /run/mira/ready && ip route show 10.0.0.0/16 | grep -q "via 10.0.1.253 dev eth1"'
+    - node: r1
+      cmd: 'test -f /run/mira/ready && ip link show eth2 | grep -q "state UP" && ! ip -4 -o addr show dev eth2 | grep -q inet'
+    - node: h2
+      cmd: 'test -f /run/mira/ready && ip -4 -o addr show dev eth1 | grep -q "10\.0\.2\.1/24"'
+tasks:
+  - id: t1
+    title: Fix h1's next hop
+  - id: t2
+    title: Give r1 its missing address
+  - id: t3
+    title: Prove the path
+checks:
+  - id: t1-gw
+    task: t1
+    desc: h1 sends to 10.0.2.1 through a next hop that resolves and answers
+    node: h1
+    cmd: sh /opt/lab/check-gw.sh
+    expect:
+      number: {regex: '^gw_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "Which next hop does h1 pick? Ask with `ip route get 10.0.2.1`."
+      - "Ping that next hop once, then read `ip neigh`. What state is it in, and which address does r1 really have on this link?"
+  - id: t1-mac
+    task: t1
+    desc: the gateway's MAC address is saved
+    node: h1
+    cmd: sh /opt/lab/check-mac.sh
+    expect:
+      number: {regex: '^mac_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "The kernel keeps the MAC of each neighbour it has resolved."
+      - "Read the `lladdr` of your gateway in `ip neigh` and save it as `gw_mac=...` in /root/results/m1-path.txt."
+  - id: t2-addr
+    task: t2
+    desc: r1 has the address the hosts on its second link expect
+    node: r1
+    cmd: sh /opt/lab/check-addr.sh
+    expect:
+      number: {regex: '^addr_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "Compare r1's interfaces with `ip -br addr`."
+      - "Which gateway does h2 use (`ip route` on h2), and which r1 interface faces h2?"
+  - id: t3-ping
+    task: t3
+    desc: h1 gets replies from h2 through the router
+    node: h1
+    cmd: sh /opt/lab/check-ping.sh
+    expect:
+      number: {regex: '^received=([0-9]+)', op: ">=", value: 4}
+    hints:
+      - "Ping 10.0.2.1 from h1 and watch `tcpdump -eni eth1` on r1 or h2 to see how far the packet gets."
+      - "Both directions need a route and an address: check the first two tasks, then h2's own route."
+  - id: t3-ttl
+    task: t3
+    desc: the TTL of a reply from h2 is saved
+    node: h1
+    cmd: sh /opt/lab/check-ttl.sh
+    expect:
+      number: {regex: '^ttl_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "What TTL does a Linux host start with, and what does each router do to it?"
+      - "Read `ttl=` in a ping reply from 10.0.2.1 and add that line to /root/results/m1-path.txt."
+solution:
+  - task: t1
+    node: h1
+    timeout: 60s
+    cmd: |-
+      ip route replace 10.0.0.0/16 via 10.0.1.254 dev eth1
+      for i in $(seq 1 30); do ping -c1 -W1 10.0.1.254 >/dev/null 2>&1 && break; sleep 1; done
+      mac=$(ip -j neigh show 10.0.1.254 dev eth1 | jq -r '.[0].lladdr // empty')
+      [ -n "$mac" ] || { ip route; ip neigh; exit 1; }
+      printf 'gw_mac=%s\n' "$mac" > /root/results/m1-path.txt
+  - task: t2
+    node: r1
+    cmd: 'ip addr replace 10.0.2.254/24 dev eth2 || { ip route; ip -br addr; ip neigh; exit 1; }'
+  - task: t3
+    node: h1
+    timeout: 60s
+    cmd: |-
+      ttl=
+      for i in $(seq 1 30); do
+        ttl=$(ping -c1 -W1 10.0.2.1 | sed -n 's/.* ttl=\([0-9]*\) .*/\1/p')
+        [ -n "$ttl" ] && break
+        sleep 1
+      done
+      [ -n "$ttl" ] || { ip route; ip neigh; exit 1; }
+      sed -i '/^ttl=/d' /root/results/m1-path.txt 2>/dev/null
+      printf 'ttl=%s\n' "$ttl" >> /root/results/m1-path.txt
