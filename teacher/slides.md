@@ -442,7 +442,7 @@ drawing brief for the videos.
 
 - "api.lab.internal times out now and then; big downloads hang"
 - No cause given
-- SLO: at least 90% good samples over 5 minutes <!-- confirm at G1 -->
+- SLO: at least 90% good samples over 5 minutes
 
 > One person types, one keeps notes.
 
@@ -458,9 +458,9 @@ drawing brief for the videos.
 
 - Boxes `c1`, `r1`, `r2`, `web1` in a row, `dns1` below `r1`
 - Link r1–r2 labelled `WAN 1400`
-- Marker 1 on c1's arrow to a ghost `10.0.53.35`, labelled `2 s wait`
-- Marker 2 on r2 toward web1: `loss 3%`
-- Marker 3 on r2: `ICMP dropped`, with a large packet stopping <!-- confirm at G1 -->
+- Marker 1 on c1's arrow to a ghost `10.0.53.35`, labelled `1-2 s wait`
+- Marker 2 on r2 `eth1`, toward r1: `loss 3%`
+- Marker 3 on r2: `ICMP dropped`, with a large packet stopping
 
 ### 4. Three faults
 
@@ -482,7 +482,7 @@ drawing brief for the videos.
 
 - `cat /run/m8/slo` and `slo.why`
 - Good: fast lookup, full download, no loss evidence
-- Bad samples age out after 300 s <!-- confirm at G1 -->
+- Bad samples age out after 300 s
 
 > A passing command is not a met SLO.
 
