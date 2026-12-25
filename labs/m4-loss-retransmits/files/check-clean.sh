@@ -13,16 +13,22 @@ retrans_total() {
 	nstat -asz TcpRetransSegs 2>/dev/null | awk '$1 == "TcpRetransSegs" { print $2 }'
 }
 
+# what this check makes h1 resend is not the learner's own traffic: record one
+# difference over the whole script, so what trails between runs counts too
+first=$(retrans_total)
+record() {
+	last=$(retrans_total)
+	mkdir -p /run/m4 && echo $((${last:-0} - ${first:-0})) >>"$own"
+}
+trap record EXIT
+trap 'exit 1' INT TERM
+
 # one transfer; prints the percentage, or nothing
 run() {
 	flag=
 	[ "$1" = rev ] && flag=-R
-	before=$(retrans_total)
 	# shellcheck disable=SC2086
 	out=$(timeout -k 1 5 iperf3 -c 10.0.2.1 -p 5202 -n 4M -b 100M -J --connect-timeout 2000 $flag 2>/dev/null)
-	after=$(retrans_total)
-	# what this check made h1 resend is not the learner's own traffic
-	mkdir -p /run/m4 && echo $((${after:-0} - ${before:-0})) >>"$own"
 	echo "$1 $(echo "$out" | jq -c '{error, mss: .start.tcp_mss_default, from: .start.connected[0].local_host,
 		sent: .end.sum_sent.bytes, received: .end.sum_received.bytes,
 		retransmits: .end.sum_sent.retransmits, min_rtt: .end.streams[0].sender.min_rtt}' 2>/dev/null)" >&2

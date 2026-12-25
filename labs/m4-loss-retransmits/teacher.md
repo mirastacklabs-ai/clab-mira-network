@@ -32,28 +32,30 @@ still passes. Broken: `retrans_ok=0`. Fixed: `retrans_ok=1`.
 
 ### t2-clean
 
-Moves at least 4 MiB between h1 and h2 on port 5202 in each direction (`iperf3` and `iperf3 -R`), capped at
-100 Mbit/s, and divides the sender's retransmitted segments by the segments that arrived (bytes received / 1448).
-Each direction runs twice and the lower value counts; the check prints the worse direction. Under loss iperf3 ends
-the test with data still queued, so bytes sent would understate the rate. With `-b`, iperf3 can overshoot the size,
-up to about 12 MiB in one second. A run counts only if h1 has no added `ip rule` and routes to h2 through r1 on `eth1`, the segment size is
-1448, and (toward h2) the round trip is 2 ms or more, so it crossed the WAN delay. Threshold 1.0.
+Moves at least 4 MiB between h1 and h2 on port 5202 in each direction (`iperf3` and `iperf3 -R`), capped at 100
+Mbit/s, and divides the sender's retransmitted segments by the segments that arrived (bytes received / 1448). Each
+direction runs twice and the lower value counts; the check prints the worse direction. Under loss iperf3 ends the
+test with data still queued, so bytes sent would understate the rate. With `-b`, iperf3 can overshoot the size, up
+to about 12 MiB in one second. A run counts only if h1 has no added `ip rule` and routes to h2 through r1 on `eth1`,
+the segment size is 1448, and (toward h2) the round trip is 2 ms or more, so it crossed the WAN delay. Threshold
+1.0.
 
-Broken: 4.54 to 5.27 toward h2, 0.00 to 0.01 toward h1. Fixed: 0.00 to 0.02 both ways. Loss of 5% moved to the
-return direction measured 5.52, and on h2 4.39. `NA` means a transfer did not run as above (port busy, a path that
-passes no data, a changed route or MTU).
+Broken: 4.17 to 5.63 toward h2 (arm64), 0.00 to 0.01 toward h1; amd64: from the CI probe, pending. Fixed: 0.00 to
+0.02 both ways. Loss of 5% moved to the return direction measured 5.52, and on h2 4.39. `NA` means a transfer did
+not run as above (port busy, a path that passes no data, a changed route or MTU).
 
 ### t2-wan
 
-Needs netem at the root of r1's `eth2` with a delay of 1 ms or more and no loss setting above zero. Broken:
-`wan_ok=1` (the delay is there from the start, and must stay). Fixed: `wan_ok=1`.
+Runs on r1. Needs netem at the root of `eth2` with a delay of 1 ms or more and no loss setting above zero, h1's
+packets for h2 still routed to r2 over `eth2`, and only the three default `ip rule` entries. Broken: `wan_ok=1` (the
+delay is there from the start, and must stay). Fixed: `wan_ok=1`.
 
 ### t2-path
 
 Runs on r2. Needs no netem loss, corruption or duplication on any interface, no `tc` filter that drops, no `drop` or
-`reject` anywhere in the `nft` ruleset, `ip_forward=1`, forwarded packets, only the three default `ip rule` entries, and both directions routed between r2's
-lab interfaces (not over `eth0`). Broken: `path_ok=0`. Fixed: `path_ok=1`. The packet count only shows that r2 has
-forwarded something; `t2-clean` is what proves the transfer works.
+`reject` anywhere in the `nft` ruleset, `ip_forward=1`, forwarded packets, only the three default `ip rule` entries,
+and both directions routed between r2's lab interfaces (not over `eth0`). Broken: `path_ok=0`. Fixed: `path_ok=1`.
+The packet count only shows that r2 has forwarded something; `t2-clean` is what proves the transfer works.
 
 ## Sim pitfalls
 
