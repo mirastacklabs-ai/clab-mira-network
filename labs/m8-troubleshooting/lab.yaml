@@ -1,0 +1,195 @@
+# SPDX-License-Identifier: Apache-2.0
+id: m8-troubleshooting
+module: M8
+title: "Incident: intermittent timeouts"
+summary: A ticket says api.lab.internal times out now and then and big downloads hang. Triage it, fix it without collateral damage, hold an SLO.
+topology: m8-troubleshooting.clab.yml
+telemetry: false
+ready:
+  timeout: 120s
+  probes:
+    - node: dns1
+      cmd: "test -f /run/mira/ready && ss -Hlun | grep -q '10[.]0[.]53[.]53:53 '"
+    - node: web1
+      cmd: 'test -f /run/mira/ready && curl -fsS --max-time 2 -o /dev/null http://10.0.2.10:8080/health'
+    - node: r1
+      cmd: 'test -f /run/mira/ready && ip link show eth2 | grep -q "mtu 1400"'
+    - node: r2
+      cmd: 'test -f /run/mira/ready && tc qdisc show dev eth1 | grep -q "netem.* loss 3%" && nft list table inet edge | grep -q "destination-unreachable counter .* drop"'
+    - node: c1
+      cmd: >-
+        test -f /run/mira/ready && grep -q "^nameserver 10[.]0[.]53[.]35$" /etc/resolv.conf &&
+        curl -fsS --max-time 5 -o /dev/null http://10.0.2.10:8080/health && test -s /run/m8/slo
+tasks:
+  - id: t1
+    title: Make names resolve fast every time
+  - id: t2
+    title: Stop losing packets
+  - id: t3
+    title: Make big downloads work
+  - id: t4
+    title: Hold the SLO and report
+checks:
+  - id: t1-dns
+    task: t1
+    desc: 10 lookups of api.lab.internal in a row each take less than 1 s
+    node: c1
+    cmd: sh /opt/lab/check-dns.sh
+    timeout: 30s
+    expect:
+      number: {regex: '^slow_lookups=([0-9]+)', op: "==", value: 0}
+    hints:
+      - "Time one lookup several times in a row (`time getent ahostsv4 api.lab.internal`). Is it always slow?"
+      - "Follow the path of a lookup: `/etc/nsswitch.conf`, then `/etc/resolv.conf`. Ask every server it names with `dig @<address>`."
+  - id: t2-loss
+    task: t2
+    desc: three downloads of the file arrive without gaps
+    node: c1
+    cmd: sh /opt/lab/check-loss.sh
+    timeout: 30s
+    expect:
+      number: {regex: '^ofo=([0-9]+)', op: "<", value: 10}
+    hints:
+      - "Which counter on the receiver says that a segment arrived after a missing one? Compare `nstat -az TcpExtTCPOFOQueue` before and after a download."
+      - "The receiver can say that segments go missing, not where. Which queue on the path keeps a drop count? Look on each router with `tc -s qdisc`."
+  - id: t3-big
+    task: t3
+    desc: c1 downloads the whole file from web1
+    node: c1
+    cmd: sh /opt/lab/check-big.sh
+    timeout: 20s
+    expect:
+      number: {regex: '^big_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "Small pages work, large ones hang: what differs? Compare `curl .../health` with `curl .../blob.bin`."
+      - "Find the largest packet that crosses the path (`ping -M do -s <payload>`), then ask who should tell the server, and whether that message leaves the router (`tcpdump`, `nft list ruleset`)."
+  - id: t3-wan
+    task: t3
+    desc: r2's end of the link between the routers keeps its MTU of 1400 and carries the traffic
+    node: r2
+    cmd: sh /opt/lab/check-wan.sh r2
+    expect:
+      number: {regex: '^wan_mtu=([0-9]+)', op: "==", value: 1400}
+    hints:
+      - "The WAN link's MTU and path belong to the provider. They are not yours to change."
+      - "r2's eth1 has MTU 1400, traffic to c1 leaves through it, and no route on r2 sets an `mtu`. Undo that and fix the problem somewhere else."
+  - id: t3-wan-r1
+    task: t3
+    desc: r1's end of the link between the routers keeps its MTU of 1400 and carries the traffic
+    node: r1
+    cmd: sh /opt/lab/check-wan.sh r1
+    expect:
+      number: {regex: '^wan_mtu=([0-9]+)', op: "==", value: 1400}
+    hints:
+      - "The WAN link's MTU and path belong to the provider. They are not yours to change."
+      - "r1's eth2 has MTU 1400, traffic to web1 leaves through it, and no route on r1 sets an `mtu`. Undo that and fix the problem somewhere else."
+  - id: t3-edge
+    task: t3
+    desc: r2 still sends no other ICMP errors, such as port unreachable
+    node: web1
+    cmd: sh /opt/lab/check-edge.sh
+    expect:
+      number: {regex: '^edge_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "The rule that hurts here was written to hide something. Removing all of it hides nothing any more."
+      - "Let through only the message that path MTU discovery needs (`icmp code frag-needed`), or clamp the MSS and leave the rule alone."
+  - id: t3-hosts
+    task: t3
+    desc: the server web1 has no local workaround
+    node: web1
+    cmd: sh /opt/lab/check-host.sh web1
+    expect:
+      number: {regex: '^hosts_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "The server is not the thing that is broken: its MTU, MTU probing, routes and rules should be as at the start."
+      - "Undo changes on web1 (`ip link`, `sysctl net.ipv4`, `ip route show table all`, `nft list ruleset`) and fix the network instead."
+  - id: t3-c1
+    task: t3
+    desc: the client c1 has no local workaround
+    node: c1
+    cmd: sh /opt/lab/check-host.sh c1
+    expect:
+      number: {regex: '^c1_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "The client is not the thing that is broken: its MTU, MTU probing, lab route and rules should be as at the start."
+      - "Undo changes on c1 (`ip link`, `sysctl net.ipv4`, `ip route`, `nft list ruleset`) and fix the network instead."
+  - id: t4-slo
+    task: t4
+    desc: 90% of the last 300 one-second samples are good
+    node: c1
+    cmd: sh /opt/lab/check-slo.sh
+    expect:
+      number: {regex: '^slo_good_pct=([0-9.]+)', op: ">=", value: 90}
+    hints:
+      - "`cat /run/m8/slo` on c1 shows the window. It needs 300 samples, so wait after your last fix."
+      - "`tail /run/m8/slo.why` says what each bad sample failed: dns, http, ofo or path. Go back to the task for that word; when it stops growing, wait for the window to fill."
+  - id: t4-report
+    task: t4
+    desc: the incident report names all three causes and fixes, on a healthy service
+    node: c1
+    cmd: sh /opt/lab/check-report.sh
+    expect:
+      number: {regex: '^report_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "Report what you found, not the symptoms. The service must be healthy when the report is checked."
+      - "Write cause_1= to cause_3= and fix_1= to fix_3= to /root/results/m8-incident.txt on c1. Each cause names the mechanism: the file, the queue or the message involved."
+solution:
+  - task: t1
+    node: c1
+    timeout: 60s
+    cmd: |-
+      # resolv.conf is a bind mount: write in place
+      printf 'nameserver 10.0.53.53\noptions timeout:2 attempts:1\n' > /etc/resolv.conf
+      for i in $(seq 1 3); do
+        out=$(sh /opt/lab/check-dns.sh 2>/tmp/dns.err)
+        [ "$out" = slow_lookups=0 ] && exit 0
+        sleep 1
+      done
+      echo "$out"; cat /tmp/dns.err /etc/resolv.conf; dig api.lab.internal; exit 1
+  - task: t2
+    node: r2
+    cmd: |-
+      if tc qdisc show dev eth1 | grep -q netem; then tc qdisc del dev eth1 root; fi
+      if tc qdisc show dev eth1 | grep -q netem; then tc -s qdisc; exit 1; fi
+  - task: t3
+    node: r2
+    cmd: |-
+      cat > /etc/nftables.conf <<'CONF'
+      table inet edge
+      delete table inet edge
+      table inet edge {
+        chain output {
+          type filter hook output priority filter; policy accept;
+          icmp type destination-unreachable icmp code frag-needed counter accept
+          icmp type destination-unreachable counter drop
+        }
+      }
+      CONF
+      nft -f /etc/nftables.conf || { nft list ruleset; exit 1; }
+  - task: t3
+    node: c1
+    timeout: 90s
+    cmd: |-
+      for i in $(seq 1 4); do
+        out=$(sh /opt/lab/check-big.sh 2>/tmp/big.err)
+        [ "$out" = big_ok=1 ] && exit 0
+        sleep 1
+      done
+      cat /tmp/big.err; ip route get 10.0.2.10; tracepath -n 10.0.2.10; exit 1
+  - task: t4
+    node: c1
+    timeout: 600s
+    cmd: |-
+      printf '%s\n' 'cause_1=resolv.conf lists a dead nameserver and rotates to it' 'cause_2=netem packet loss on r2 eth1' 'cause_3=r2 drops the ICMP frag-needed message, so the path MTU of 1400 is never learned' 'fix_1=keep only nameserver 10.0.53.53' 'fix_2=delete the netem qdisc' 'fix_3=accept ICMP frag-needed in the r2 output chain' > /root/results/m8-incident.txt
+      ok() { sh /opt/lab/check-slo.sh 2>/dev/null | awk -F= '$2 != "NA" && $2 >= 90 { ok = 1 } END { exit !ok }'; }
+      for i in $(seq 1 112); do ok && break; sleep 5; done
+      ok && [ "$(sh /opt/lab/check-report.sh)" = report_ok=1 ] && exit 0
+      echo "slo: $(cat /run/m8/slo)"
+      echo "ring (count sample): $(uniq -c /run/m8/slo.ring | tr -s ' \n' ' ')"
+      echo "why, last 300 s (count failed):"
+      awk -v t=$(($(date +%s) - 300)) '$1 >= t' /run/m8/slo.why | cut -d' ' -f2- | sort | uniq -c | sort -rn
+      echo "ofo per sample, last 20: $(tail -n 20 /run/m8/slo.ofo | awk '{ printf "%s ", $2 }')"
+      nstat -asz TcpExtTCPOFOQueue TcpRetransSegs TcpExtTCPTimeouts
+      curl -q -sS --noproxy '*' --max-time 3 -o /dev/null -w 'last transfer: code=%{http_code} size=%{size_download} dns=%{time_namelookup} total=%{time_total}\n' http://api.lab.internal:8080/blob.bin 2>&1
+      cat /etc/resolv.conf; ip route get 10.0.2.10
+      exit 1
