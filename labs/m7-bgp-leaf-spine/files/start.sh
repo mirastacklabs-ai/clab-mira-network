@@ -31,7 +31,7 @@ router() {
 	sysctl -qw net.ipv4.ip_forward=1
 	ip link set lo up
 	ip addr replace "$1" dev lo
-	cp "/opt/lab/frr/$node.conf" /etc/frr/frr.conf
+	cp /opt/frr/frr.conf /etc/frr/frr.conf
 	chown frr:frr /etc/frr/frr.conf
 	sed -i 's/^bgpd=.*/bgpd=yes/' /etc/frr/daemons
 	mkdir -p /var/log/frr
@@ -81,6 +81,7 @@ h1)
 	host 10.0.1.1/24 10.0.1.254
 	;;
 h2)
+	sysctl -qw net.ipv4.icmp_ratelimit=0
 	host 10.0.2.1/24 10.0.2.254
 	;;
 *)

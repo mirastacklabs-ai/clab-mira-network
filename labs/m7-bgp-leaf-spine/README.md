@@ -24,8 +24,8 @@ leaf1 (AS 65001)  eth3 ────────────╳──────
 | leaf2 eth3 — spine1 eth2 | `10.255.3.0/31` |
 | leaf2 eth4 — spine2 eth2 | `10.255.4.0/31` |
 
-Every router runs FRR; `vtysh` is its shell. Each leaf has its own AS and the spines share one. All sessions use a
-TCP-MD5 password. The session between spine2 and leaf2 works: use it to see what "good" looks like. `eth0` on each node
+Every router runs FRR; `vtysh` is its shell. Each leaf has its own AS and the spines share one. All sessions are
+authenticated and must stay so. The session between spine2 and leaf2 works: use it to see what "good" looks like. `eth0` on each node
 is the management interface; leave it alone.
 
 ## Background
@@ -51,8 +51,8 @@ One session on leaf1 does not come up, and BGP says why. Fix it.
 
 ## Task 2: Fix the session that never starts
 
-One session on leaf2 does not come up, and BGP logs no error. Find the layer that fails and fix it. Keep
-authentication on both of leaf2's sessions.
+One session on leaf2 does not come up, and BGP logs no error. Find the layer that fails and fix it. The
+sessions are authenticated and must stay so.
 
 ## Task 3: Use both spines
 
@@ -61,8 +61,11 @@ h2 (`10.0.2.1`) and save what you found in `/root/results/m7-fabric.txt` on h1:
 
 ```text
 spine_as=<the AS of the spines>
-paths=<number of next hops leaf1 has for 10.0.2.0/24>
+spines_seen=<spine address>,<spine address>
 ```
+
+`spines_seen` lists the addresses that answer at the second hop of `traceroute -n -p <port> 10.254.0.12` from h1,
+over several ports.
 
 Check your work with `mira lab check`; `mira lab hint --check <check-id>` helps with one check.
 
@@ -70,7 +73,7 @@ Check your work with `mira lab check`; `mira lab hint --check <check-id>` helps 
 
 | Real | Modelled or limited |
 |---|---|
-| FRR `bgpd` and `zebra`, eBGP, TCP-MD5 (RFC 2385), ECMP in the kernel FIB | Switches are Linux routers: no ASIC |
+| FRR `bgpd` and `zebra`, eBGP, session authentication, ECMP in the kernel FIB | Switches are Linux routers: no ASIC |
 | `tcpdump` sees every BGP segment | No BFD, and link speeds are whatever the VM gives |
 | BGP's timers and state machine | Timers are the short `datacenter` profile ones |
 | Kernel ECMP hashing | Hashing is the kernel's, here over addresses and ports (`fib_multipath_hash_policy=1`) |

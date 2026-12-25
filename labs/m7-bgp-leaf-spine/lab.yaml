@@ -56,14 +56,14 @@ checks:
         the neighbour settings on leaf2 with those on the spine at the other end.
   - id: t2-auth
     task: t2
-    desc: leaf2 still authenticates both spine sessions
+    desc: the sessions are still authenticated
     node: leaf2
     cmd: sh /opt/lab/check-auth.sh
     expect:
       number: {regex: '^auth_kept=([0-9]+)', op: "==", value: 1}
     hints:
-      - "Removing authentication is not a fix: both ends need the same key."
-      - "Look at `neighbor ... password` lines in the running config of leaf2 and spine1."
+      - "This check guards a rule stated in Task 2."
+      - "Re-read Task 2's paragraph in the README."
   - id: t3-ecmp
     task: t3
     desc: BGP installs two next hops for h2's subnet on leaf1, one per spine
@@ -86,13 +86,13 @@ checks:
       - "Finish tasks 1 and 2 first, then trace from h1 with `traceroute -n 10.0.2.1`."
   - id: t3-loop
     task: t3
-    desc: the fabric facts are saved on h1 and traffic reaches leaf2's loopback over both spines
+    desc: the fabric facts are saved on h1 and both spines answer on the way to leaf2's loopback
     node: h1
     cmd: sh /opt/lab/check-fabric.sh
     expect:
       number: {regex: '^fabric_ok=([0-9]+)', op: "==", value: 1}
     hints:
-      - "Write `spine_as=` and `paths=` to /root/results/m7-fabric.txt on h1, using what leaf1 shows."
+      - "Write `spine_as=` and `spines_seen=` to /root/results/m7-fabric.txt on h1; README Task 3 gives the format."
       - >-
         Run `traceroute -n -p <port> 10.254.0.12` from h1 with several ports: the second hop
         shows which spine each flow takes.
@@ -102,7 +102,7 @@ solution:
     timeout: 120s
     cmd: |-
       vtysh -c 'conf t' -c 'router bgp 65001' -c 'neighbor 10.255.2.1 remote-as 65000' -c 'end' -c 'write memory'
-      for i in $(seq 1 90); do
+      end=$(( $(date +%s)+90 )); while [ "$(date +%s)" -lt "$end" ]; do
         out=$(sh /opt/lab/check-sessions.sh leaf1_up 10.255.1.1 10.255.2.1 2>/dev/null)
         [ "$out" = leaf1_up=2 ] && exit 0
         sleep 1
@@ -113,7 +113,7 @@ solution:
     timeout: 120s
     cmd: |-
       vtysh -c 'conf t' -c 'router bgp 65002' -c 'neighbor 10.255.3.1 password fabric1' -c 'end' -c 'write memory'
-      for i in $(seq 1 90); do
+      end=$(( $(date +%s)+90 )); while [ "$(date +%s)" -lt "$end" ]; do
         out=$(sh /opt/lab/check-sessions.sh leaf2_up 10.255.3.1 10.255.4.1 2>/dev/null)
         [ "$out" = leaf2_up=2 ] && exit 0
         sleep 1
@@ -125,7 +125,7 @@ solution:
     cmd: |-
       vtysh -c 'conf t' -c 'router bgp 65001' -c 'address-family ipv4 unicast' -c 'maximum-paths 4' \
         -c 'end' -c 'write memory'
-      for i in $(seq 1 90); do
+      end=$(( $(date +%s)+90 )); while [ "$(date +%s)" -lt "$end" ]; do
         out=$(sh /opt/lab/check-ecmp.sh 2>/dev/null)
         [ "$out" = paths=2 ] && exit 0
         sleep 1
@@ -135,10 +135,10 @@ solution:
     node: h1
     timeout: 120s
     cmd: |-
-      printf 'spine_as=65000\npaths=2\n' > /root/results/m7-fabric.txt
-      for i in $(seq 1 30); do
+      printf 'spine_as=65000\nspines_seen=10.255.1.1,10.255.2.1\n' > /root/results/m7-fabric.txt
+      end=$(( $(date +%s)+90 )); while [ "$(date +%s)" -lt "$end" ]; do
         out=$(sh /opt/lab/check-fabric.sh 2>/dev/null)
         [ "$out" = fabric_ok=1 ] && ping -c2 -W1 10.0.2.1 >/dev/null 2>&1 && exit 0
         sleep 2
       done
-      sh /opt/lab/check-fabric.sh 2>&1; ip route; traceroute -n 10.254.0.12; exit 1
+      sh /opt/lab/check-fabric.sh 2>&1; ip route; traceroute -n -w1 -m4 10.254.0.12; exit 1

@@ -10,15 +10,23 @@ topology:
       - files:/opt/lab:ro
   nodes:
     spine1:
+      binds:
+        - frr/spine1.conf:/opt/frr/frr.conf:ro
       exec:
         - sh /opt/lab/start.sh spine1
     spine2:
+      binds:
+        - frr/spine2.conf:/opt/frr/frr.conf:ro
       exec:
         - sh /opt/lab/start.sh spine2
     leaf1:
+      binds:
+        - frr/leaf1.conf:/opt/frr/frr.conf:ro
       exec:
         - sh /opt/lab/start.sh leaf1
     leaf2:
+      binds:
+        - frr/leaf2.conf:/opt/frr/frr.conf:ro
       exec:
         - sh /opt/lab/start.sh leaf2
     h1:

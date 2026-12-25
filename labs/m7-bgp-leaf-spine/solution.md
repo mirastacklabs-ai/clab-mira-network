@@ -46,9 +46,10 @@ ip route show 10.0.2.0/24                   # two nexthops
 On h1:
 
 ```sh
-ping -c3 10.0.2.1                           # ttl=61
+ping -c3 10.0.2.1
+traceroute -n 10.0.2.1                      # a spine at hop 2, h2 at hop 4
 for p in 33434 33435 33436 33437 33438 33439; do traceroute -n -p "$p" 10.254.0.12; done   # both spines at hop 2
-printf 'spine_as=65000\npaths=2\n' > /root/results/m7-fabric.txt
+printf 'spine_as=65000\nspines_seen=10.255.1.1,10.255.2.1\n' > /root/results/m7-fabric.txt
 ```
 
 ## Apply it all

@@ -18,8 +18,8 @@
 
 ## Checks
 
-Values are what each check prints in the broken lab and after the fix, measured on arm64: 6 broken and 8 fixed runs in
-one deployment each, plus two `lab verify` replays. Every run gave the same value. The checks compare states, not
+Values are what each check prints in the broken lab and after the fix, measured on arm64: 6 broken and 8 fixed runs, plus two
+`lab verify` replays. Every run gave the same value. The checks compare states, not
 timings.
 
 ### t1-leaf1
@@ -36,8 +36,10 @@ and spine1 while the keys differ.
 
 ### t2-auth
 
-Both leaf2 neighbours still have a password, set on the neighbour or its peer group, in the running config. This is a
-guard: it already holds in the broken lab (`auth_kept=1`) and fails if the learner removes authentication.
+Both leaf2 neighbours of the default BGP instance have a password, set on the neighbour or its peer group, and the
+session to spine1 is `Established` with `authenticationEnabled` in `show bgp neighbors 10.255.3.1 json`. A password
+left only in another instance (`router bgp 65002 vrf x`) does not count. Broken: `auth_kept=0` (the session is down).
+Fixed: `auth_kept=1`.
 
 ### t3-ecmp
 
@@ -47,15 +49,17 @@ Static routes, also with `proto bgp` added by hand, do not count. Broken: `paths
 
 ### t3-ping
 
-Counts replies from `10.0.2.1` with TTL 61 (three routers), so an address for h2 put on a nearer node does not count.
-Broken: `received=0`. Fixed: `received=5`. It already passes once the leaf1 session is up, because one path is enough.
+Counts replies from `10.0.2.1`, only if `ip route get` on h1 goes `via 10.0.1.254 dev eth1`, h1 holds no address in
+`10.0.2.0/24`, and a traceroute shows a spine at hop 2 and `10.0.2.1` at hop 4. So an address for h2 put on a nearer
+node does not count. Broken: `received=0`. Fixed: `received=5`. It already passes once the leaf1 session is up,
+because one path is enough.
 
 ### t3-loop
 
-Needs `spine_as=65000` and `paths=2` in `/root/results/m7-fabric.txt` on h1, a reply from leaf2's loopback
-`10.254.0.12`, and traceroutes with different ports that answer from both spines at the second hop. Broken:
-`fabric_ok=0`, also with a hand-written file. With one path only: `fabric_ok=0`. Fixed: `fabric_ok=1`. It takes about
-1 s.
+Needs a reply from leaf2's loopback `10.254.0.12`, second-hop answers from both spines over traceroutes with different
+ports, and `/root/results/m7-fabric.txt` on h1 with `spine_as=65000` and `spines_seen=` equal to those two addresses.
+It records what the learner saw; `t3-ecmp` is the proof of ECMP. Broken: `fabric_ok=0`, also with a hand-written file.
+With one path only: `fabric_ok=0`. Fixed: `fabric_ok=1`. It takes about 1 s.
 
 ## Sim pitfalls
 
@@ -63,7 +67,7 @@ Needs `spine_as=65000` and `paths=2` in `/root/results/m7-fabric.txt` on h1, a r
 - The spine-leaf link that is healthy (spine2 to leaf2) is a reference to compare with.
 - h1 and h2 route `10.0.0.0/16` and `10.254.0.0/16` to their leaf.
 - ECMP chooses per flow, so one `ping` or `traceroute` shows only one spine.
-- The spines answer traceroute without ICMP rate limiting (`icmp_ratelimit=0` in their own namespace).
+- The spines and h2 answer traceroute without ICMP rate limiting (`icmp_ratelimit=0` in their own namespace).
 - `write memory` writes `/etc/frr/frr.conf` in the node; `mira lab reset` redeploys the lab and drops it.
 
 ## If stuck
