@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: Apache-2.0
+id: m5-mtu-blackhole
+module: M5
+title: MTU blackhole
+summary: Small requests work and large downloads hang. Find the packets that vanish and why nobody is told.
+topology: m5-mtu-blackhole.clab.yml
+telemetry: false
+ready:
+  timeout: 120s
+  probes:
+    - node: r2
+      cmd: 'test -f /run/mira/ready && ip link show eth1 | grep -q "mtu 1400" && nft list table inet edge | grep -q "destination-unreachable counter .* drop"'
+    - node: h2
+      cmd: 'test -f /run/mira/ready && curl -fsS --max-time 3 -o /dev/null http://10.0.2.1:8080/small.txt'
+    - node: h1
+      cmd: 'test -f /run/mira/ready && curl -fsS --max-time 3 -o /dev/null http://10.0.2.1:8080/small.txt'
+    - node: r1
+      cmd: 'test -f /run/mira/ready && ip link show eth2 | grep -q "mtu 1400"'
+tasks:
+  - id: t1
+    title: Measure the path MTU
+  - id: t2
+    title: Make big transfers work
+checks:
+  - id: t1-pmtu
+    task: t1
+    desc: the path MTU from h1 to h2 is measured and saved
+    node: h1
+    cmd: sh /opt/lab/check-pmtu.sh
+    expect:
+      number: {regex: '^pmtu_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "`ping -M do -s <payload> 10.0.2.1` forbids fragmentation. The packet is the payload plus 28 bytes of headers."
+      - "Bisect the payload between a size that works and one that fails, then add 28 to the largest that works."
+  - id: t1-where
+    task: t1
+    desc: the router that drops the ICMP errors is named
+    node: h1
+    cmd: sh /opt/lab/check-where.sh
+    expect:
+      number: {regex: '^where_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "A router that cannot forward a packet that must not be fragmented sends an ICMP error back. Does that error reach h2?"
+      - "While h1 downloads, run `tcpdump -ni any icmp` on each router and read the counters in `nft list ruleset`."
+  - id: t2-big
+    task: t2
+    desc: h1 downloads the whole 2 MiB file
+    node: h1
+    cmd: sh /opt/lab/check-big.sh
+    expect:
+      number: {regex: '^big_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "Watch the download with `ss -ti` on h2. Which packet size does h2 use, and which size fits the path?"
+      - "Either the network tells h2 that its packets are too big, or a router changes what the two ends agree on in the TCP handshake."
+  - id: t2-wan
+    task: t2
+    desc: the provider link keeps its MTU of 1400
+    node: r2
+    cmd: "printf 'wan_mtu=%s' \"$(ip -j link show eth1 | jq -r '.[0].mtu // \"NA\"')\""
+    expect:
+      number: {regex: '^wan_mtu=([0-9]+)', op: "==", value: 1400}
+    hints:
+      - "The WAN link's MTU belongs to the provider. It is not yours to change."
+      - "Put r2's eth1 back to 1400 and fix the problem somewhere else."
+  - id: t2-hosts
+    task: t2
+    desc: the server h2 has no local workaround
+    node: h2
+    cmd: sh /opt/lab/check-host.sh h2
+    expect:
+      number: {regex: '^hosts_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "The servers are not the thing that is broken: their MTU, MTU probing and routes should be as at the start."
+      - "Undo changes on h2 (`ip link`, `sysctl net.ipv4`, `ip route show table all`) and fix the network instead."
+  - id: t2-h1
+    task: t2
+    desc: the client h1 has no local workaround
+    node: h1
+    cmd: sh /opt/lab/check-host.sh h1
+    expect:
+      number: {regex: '^h1_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "The clients are not the thing that is broken: their MTU, MTU probing and routes should be as at the start."
+      - "Undo changes on h1 (`ip link`, `sysctl net.ipv4`, `ip route`) and fix the network instead."
+solution:
+  - task: t1
+    node: h1
+    timeout: 90s
+    cmd: |-
+      lo=1200
+      hi=1472
+      while [ $((hi - lo)) -gt 1 ]; do
+        mid=$(((lo + hi) / 2))
+        if ping -M do -c1 -W1 -s "$mid" 10.0.2.1 >/dev/null 2>&1; then lo=$mid; else hi=$mid; fi
+      done
+      mtu=$((lo + 28))
+      [ "$mtu" -eq 1400 ] || { echo "measured $mtu"; ip route get 10.0.2.1; tracepath -n 10.0.2.1; exit 1; }
+      printf 'path_mtu=%s\nicmp_dropped_by=r2\n' "$mtu" > /root/results/m5-mtu.txt
+  - task: t2
+    node: r2
+    cmd: |-
+      cat > /etc/nftables.conf <<'CONF'
+      table inet edge
+      delete table inet edge
+      table inet edge {
+        chain output {
+          type filter hook output priority filter; policy accept;
+          icmp type destination-unreachable icmp code frag-needed counter accept
+          icmp type destination-unreachable counter drop
+        }
+      }
+      CONF
+      nft -f /etc/nftables.conf || { nft list ruleset; exit 1; }
+  - task: t2
+    node: h1
+    timeout: 60s
+    cmd: |-
+      for i in $(seq 1 3); do
+        out=$(sh /opt/lab/check-big.sh 2>/tmp/big.err)
+        [ "$out" = big_ok=1 ] && exit 0
+        sleep 1
+      done
+      cat /tmp/big.err
+      ip route get 10.0.2.1
+      tracepath -n 10.0.2.1
+      exit 1
