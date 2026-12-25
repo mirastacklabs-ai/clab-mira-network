@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: Apache-2.0
+# Temporary threshold probe (plan §5). Never merged.
+name: probe
+
+on:
+  push:
+    branches: [probe/thresholds]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: image (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, arch: amd64}
+          - {os: ubuntu-24.04-arm, arch: arm64}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make image DOCKER=docker LAB_DOCKER=docker
+      - name: Save the image
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          version=$(awk '$1 == "version:" {print $2}' course.yaml)
+          docker save "ghcr.io/mirastacklabs-ai/mira-network-node:$version" | zstd -o "node-$ARCH.tar.zst"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: node-${{ matrix.arch }}
+          path: node-${{ matrix.arch }}.tar.zst
+          retention-days: 1
+          if-no-files-found: error
+
+  probe:
+    name: probe ${{ matrix.lab }} (${{ matrix.arch }})
+    needs: image
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # The one list of probed labs: each needs .github/probe/<lab>.sh.
+        lab: [m3-tcp-backlog]
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: node-${{ matrix.arch }}
+      - name: Load the image
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          zstd -dc "node-$ARCH.tar.zst" | docker load
+      - name: Load the kernel modules the labs use
+        run: |
+          set -euo pipefail
+          uname -r
+          if ! sudo modprobe -n sch_netem >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y "linux-modules-extra-$(uname -r)"
+          fi
+          for m in sch_netem nf_conntrack nf_tables nft_ct tcp_diag inet_diag; do
+            sudo modprobe "$m"
+          done
+          lsmod | grep -E '^(sch_netem|nf_conntrack|nf_tables|nft_ct|tcp_diag|inet_diag) ' || true
+      - run: make dev-mira
+      - name: Measure broken and fixed on 5 deploys
+        env:
+          LAB: ${{ matrix.lab }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          export MIRA_LAB_HOME="$RUNNER_TEMP/mira-home"
+          .dev/mira course add ./
+          out="probe-$LAB-$ARCH.txt"
+          : > "$out"
+          log() { echo "$*" | tee -a "$out"; }
+          measure() {
+            log "state=$1 run=$2 arch=$ARCH"
+            P="clab-mira-network-$LAB" sh ".github/probe/$LAB.sh" 2>&1 | tee -a "$out"
+            rc=${PIPESTATUS[0]}
+            [ "$rc" = 0 ] || log "error=measure_$1_rc_$rc"
+          }
+          set +e
+          for run in 1 2 3 4 5; do
+            if .dev/mira lab start "network/$LAB"; then
+              sleep 5
+              measure broken "$run"
+              if .dev/mira lab solution --apply --yes; then
+                sleep 5
+                measure fixed "$run"
+              else
+                log "error=solution run=$run"
+              fi
+            else
+              log "error=start run=$run"
+              docker ps -a
+            fi
+            .dev/mira lab stop || .dev/mira lab stop --force || log "error=stop run=$run"
+          done
+          exit 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: probe-${{ matrix.lab }}-${{ matrix.arch }}
+          path: probe-${{ matrix.lab }}-${{ matrix.arch }}.txt
