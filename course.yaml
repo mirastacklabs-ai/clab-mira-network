@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+id: network
+title: Linux & DC Networking
+version: 0.1.0
+core: ">=0.3.0"
+requires: [compute]
+teacher: teacher/instructions.md
