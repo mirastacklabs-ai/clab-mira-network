@@ -20,7 +20,7 @@ Checks: `t1-gw`, `t1-mac`, `t2-addr`, `t3-ping`, `t3-ttl`.
 | Explanation | Says what was wrong | Says how an address creates a connected route | Reads the TTL of 63 as one router and describes ARP's states |
 | Evidence | `m1-path.txt` on h1 has `gw_mac` and `ttl` (`t1-mac`, `t3-ttl`) | Quotes the output that gave both values | Says why the MAC differs after a redeploy |
 
-## M2: `m2-dns` <!-- confirm at G1 -->
+## M2: `m2-dns`
 
 Checks: `t1-resolver`, `t1-conf`, `t2-dnsname`, `t2-layers`, `t3-web`.
 
@@ -31,7 +31,7 @@ Checks: `t1-resolver`, `t1-conf`, `t2-dnsname`, `t2-layers`, `t3-web`.
 | Explanation | Says why the name failed | Says why `dig` worked while the application failed | Describes the full path from `getaddrinfo` to UDP port 53 |
 | Evidence | `m2-dns.txt` on c1 has `nameserver` and `nsswitch_hosts` (`t2-layers`) | Quotes the daemon's own error line | Shows before and after answers for both names |
 
-## M3: `m3-tcp-backlog` <!-- confirm at G1 -->
+## M3: `m3-tcp-backlog`
 
 Checks: `t1-diag`, `t2-queue`, `t2-drops`, `t2-slow`.
 
@@ -42,7 +42,7 @@ Checks: `t1-diag`, `t2-queue`, `t2-drops`, `t2-slow`.
 | Explanation | Says the queue overflowed | Says the limit is the smaller of backlog and `somaxconn` | Contrasts SYN queue, accept queue and `tcp_syncookies` |
 | Evidence | `m3-diag.txt` on sv has `listen_drops` and `queue_limit` (`t1-diag`) | Shows the counter before and after the fix | Shows the SYN retransmits in a capture or the load log |
 
-## M4: `m4-loss-retransmits` <!-- confirm at G1 -->
+## M4: `m4-loss-retransmits`
 
 Checks: `t1-hop`, `t1-retrans`, `t2-clean`, `t2-wan`, `t2-path`.
 
@@ -53,9 +53,9 @@ Checks: `t1-hop`, `t1-retrans`, `t2-clean`, `t2-wan`, `t2-path`.
 | Explanation | Says packets were lost and resent | Relates loss to `cwnd` and throughput | Contrasts fast retransmit with timeout, and random with bursty loss |
 | Evidence | `m4-hop.txt` on h1 has `hop`, `dev`, `retrans` (`t1-hop`, `t1-retrans`) | Gives the resent rate before and after | Lists the counters that ruled out the other hops |
 
-## M5: `m5-mtu-blackhole` <!-- confirm at G1 -->
+## M5: `m5-mtu-blackhole`
 
-Checks: `t1-pmtu`, `t1-where`, `t2-big`, `t2-wan`, `t2-hosts`, `t2-h1`.
+Checks: `t1-pmtu`, `t1-where`, `t2-big`, `t2-wan`, `t2-path`, `t2-hosts`, `t2-h1`.
 
 | Criterion | 1 pass | 2 merit | 3 distinction |
 |---|---|---|---|
@@ -75,7 +75,7 @@ Checks: `t1-web`, `t1-admin`, `t1-policy`, `t2-headroom`, `t2-steady`, `t2-cause
 | Explanation | Says replies were dropped and the table filled | Says table size is new flows per second times lifetime | Explains `new`, `established`, `related` and why old entries keep their deadline |
 | Evidence | `m6-ct.txt` on fw has `udp_timeout_was` (`t2-cause`) | Gives counts before and after | Says how the lab's budget differs from `nf_conntrack_max` |
 
-## M7: `m7-bgp-leaf-spine` <!-- confirm at G1 -->
+## M7: `m7-bgp-leaf-spine`
 
 Checks: `t1-leaf1`, `t2-leaf2`, `t2-auth`, `t3-ecmp`, `t3-ping`, `t3-loop`.
 

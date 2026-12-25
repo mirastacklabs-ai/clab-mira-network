@@ -1,6 +1,7 @@
 # M4 solution
 
-Open a node with `mira lab shell <node>`.
+Open a node with `docker exec -it clab-mira-network-m4-loss-retransmits-<node> bash`
+(macOS: see the README).
 
 ## Task 1: Find the lossy hop
 

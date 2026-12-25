@@ -1,6 +1,7 @@
 # M7 solution
 
-Open a node with `mira lab shell <node>` and `vtysh` on routers.
+Open a node with `docker exec -it clab-mira-network-m7-bgp-leaf-spine-<node> bash`
+(macOS: see the README) and `vtysh` on routers.
 
 ## Task 1: Fix the session with the wrong AS
 

@@ -69,6 +69,8 @@ With one path only: `fabric_ok=0`. Fixed: `fabric_ok=1`. It takes about 1 s.
 - ECMP chooses per flow, so one `ping` or `traceroute` shows only one spine.
 - The spines and h2 answer traceroute without ICMP rate limiting (`icmp_ratelimit=0` in their own namespace).
 - `write memory` writes `/etc/frr/frr.conf` in the node; `mira lab reset` redeploys the lab and drops it.
+- The checks stop shortcuts such as static routes or removed passwords, not deliberate impersonation by root:
+  another node's address on a node, a proxy posing as the target, or replaced tools and check scripts.
 
 ## If stuck
 

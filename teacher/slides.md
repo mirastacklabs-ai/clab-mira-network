@@ -119,7 +119,7 @@ drawing brief for the videos.
 - Wrong nameserver, no `dns` source
 - A stale `/etc/hosts` line
 
-> Debrief only. <!-- confirm at G1 -->
+> Debrief only.
 
 ### 5. Diagnosis path
 
@@ -167,7 +167,7 @@ drawing brief for the videos.
 
 - Box `cl` with a burst arrow labelled `64 connects, every 1 s`
 - Box `sv` with a funnel labelled `accept queue: min(backlog, somaxconn)`
-- Funnel outlet labelled `m3-srv: 1 at a time, about 5 ms`
+- Funnel outlet labelled `m3-srv: 1 at a time, about 3 ms`
 - Overflow arrow from the funnel labelled `dropped, ListenDrops++`
 - Return arrow to cl labelled `retransmit after 1 s`
 
@@ -177,7 +177,7 @@ drawing brief for the videos.
 - Both must change
 - No error in any log
 
-> Debrief only. <!-- confirm at G1 -->
+> Debrief only.
 
 ### 5. Diagnosis path
 
@@ -225,7 +225,7 @@ drawing brief for the videos.
 
 - Four boxes in a row: `h1`, `r1`, `r2`, `h2`
 - Link r1–r2 labelled `WAN, delay 2 ms`
-- On r2's side toward h2, a red queue labelled `loss 5%` <!-- confirm at G1 -->
+- On r2's side toward h2, a red queue labelled `loss 5%`
 - Data arrows left to right, a return arrow labelled `ACKs with gaps`
 - Under h1: `TcpRetransSegs`, under r2: `dropped`
 
@@ -249,7 +249,7 @@ drawing brief for the videos.
 
 - Delete the lossy queue on r2
 - Keep the WAN delay
-- Measure again: under 1% resent <!-- confirm at G1 -->
+- Measure again: under 1% resent
 
 > Change only what you proved.
 
@@ -293,7 +293,7 @@ drawing brief for the videos.
 - r2 drops ICMP unreachable
 - Small pages work, 2 MiB hangs
 
-> Debrief only. <!-- confirm at G1 -->
+> Debrief only.
 
 ### 5. Diagnosis path
 
@@ -401,7 +401,8 @@ drawing brief for the videos.
 - Two boxes below: `leaf1` (AS 65001), `leaf2` (AS 65002)
 - Full mesh of four links, labelled `10.255.1.0/31` to `10.255.4.0/31`
 - `h1` under leaf1, `h2` under leaf2
-- Red crosses on leaf1–spine2 and leaf2–spine1, a single bold path leaf1–spine
+- Red crosses on leaf1–spine2 and leaf2–spine1; the links left up (leaf1–spine1, spine2–leaf2) make no
+  path from leaf1 to leaf2
 
 ### 4. The fault
 
@@ -409,7 +410,7 @@ drawing brief for the videos.
 - Password mismatch on leaf2
 - `maximum-paths 1` on leaf1
 
-> Debrief only. <!-- confirm at G1 -->
+> Debrief only.
 
 ### 5. Diagnosis path
 

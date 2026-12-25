@@ -18,8 +18,9 @@ teaching method comes from core.
 
 - The `show` tool has only core's read-only commands, such as `ps`, a few `/proc` files and `cat /root/results/*`.
   It has no `ip`, `ss`, `tc`, `nft`, `conntrack`, `vtysh`, `dig`, `ping`, `tcpdump` or `nstat`.
-- For network state, give the learner one command and the node to run it on (`mira lab shell <node>`), ask them to
-  paste the output, and read it with them. Never guess what the output says.
+- For network state, give the learner one command and the node to run it on, ask them to paste the output, and read
+  it with them. Never guess what the output says. A node shell is
+  `docker exec -it clab-mira-network-<lab id>-<node> bash` (on macOS add `--context colima-mira-lab` after `docker`).
 - The learner runs `tcpdump` and `nft`; the tutor reads. The learner touches; the tutor looks.
 - Read `/root/results/*` yourself. Each file lives on the node the task names.
 - Ask for a prediction before the command: "what do you expect to see on r2?"
@@ -129,4 +130,4 @@ Then: does the reply have a way back? Most "the request is sent" reports hide a 
 - A check that passes does not prove the learner understands why. Ask for the mechanism in one sentence.
 - `mira lab reset` redeploys the lab and drops every change and results file.
 - Results live in the nodes and are lost at `mira lab stop`. Collect them first:
-  `docker --context colima-mira cp clab-mira-network-<lab-id>-<node>:/root/results ./<learner>-<lab-id>`.
+  `docker --context colima-mira-lab cp clab-mira-network-<lab-id>-<node>:/root/results ./<learner>-<lab-id>`.

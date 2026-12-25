@@ -41,10 +41,10 @@ bug in the lab.)
 - Checks read live state, so a results file alone does not pass.
 - Some fixes need a moment to show in counters; run the check again.
 
-## `mira lab shell` is not a command
+## Opening a shell on a node
 
-Some task sheets mention it. Use `docker exec` instead: see
-[Getting started](getting-started.md#5-open-a-shell-on-a-node).
+Use `docker exec -it clab-mira-network-<lab id>-<node> bash`; on macOS add `--context colima-mira-lab` after
+`docker`. See [Getting started](getting-started.md#5-open-a-shell-on-a-node).
 
 ## Start over
 
