@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+# M2: a client, a resolver and a web server. Faults start in files/start.sh (spoilers).
+name: m2-dns
+topology:
+  defaults:
+    kind: linux
+    image: ghcr.io/mirastacklabs-ai/mira-network-node:0.1.0
+    image-pull-policy: IfNotPresent
+    binds:
+      - files:/opt/lab:ro
+  nodes:
+    c1:
+      exec:
+        - sh /opt/lab/start.sh c1
+    dns1:
+      exec:
+        - sh /opt/lab/start.sh dns1
+    web1:
+      exec:
+        - sh /opt/lab/start.sh web1
+  links:
+    - endpoints: ["c1:eth1", "dns1:eth1"]
+      mtu: 1500
+    - endpoints: ["c1:eth2", "web1:eth1"]
+      mtu: 1500
