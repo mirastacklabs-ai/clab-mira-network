@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: Apache-2.0
+id: m3-tcp-backlog
+module: M3
+title: TCP handshake and accept queue
+summary: A server logs no errors while clients stall. Find where the connections are lost, and fix it.
+topology: m3-tcp-backlog.clab.yml
+telemetry: false
+ready:
+  timeout: 120s
+  probes:
+    - node: sv
+      cmd: |-
+        test -f /run/mira/ready && ss -ltnH 'sport = :8080' | awk '$3 <= 8 {ok=1} END {exit !ok}' &&
+        nstat -asz TcpExtListenDrops | awk '$1 == "TcpExtListenDrops" && $2 > 0 {ok=1} END {exit !ok}'
+    - node: cl
+      cmd: 'test -f /run/mira/ready && a=$(cat /run/m3/bursts) && sleep 2 && [ "$(cat /run/m3/bursts)" != "$a" ]'
+tasks:
+  - id: t1
+    title: Find the drops
+  - id: t2
+    title: Size the accept queue
+checks:
+  - id: t1-diag
+    task: t1
+    desc: the drop count and the listener's queue limit are saved on sv
+    node: sv
+    cmd: sh /opt/lab/check-diag.sh
+    expect:
+      number: {regex: '^diag_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "The server logs nothing. The kernel counts what it drops: `nstat -az | grep -i listen` on sv."
+      - "`ss -ltn` on sv shows the listener; its Send-Q is the queue limit. Save both numbers in /root/results/m3-diag.txt."
+  - id: t2-queue
+    task: t2
+    desc: the listener on port 8080 has room for a burst
+    node: sv
+    cmd: sh /opt/lab/check-queue.sh
+    expect:
+      number: {regex: '^queue=([0-9]+)', op: ">=", value: 128}
+    hints:
+      - "Send-Q in `ss -ltn` is the limit in force now. A change in a file counts only when the server has read it."
+      - "Two settings take part in that limit: one of the server (/etc/m3/srv.conf) and one of the kernel."
+  - id: t2-drops
+    task: t2
+    desc: the kernel drops no connection while the load runs
+    node: sv
+    cmd: sh /opt/lab/check-drops.sh
+    expect:
+      number: {regex: '^drops_5s=([0-9]+)', op: "<", value: 10}
+    hints:
+      - "Watch `nstat TcpExtListenDrops` while `ss -ltn` shows Recv-Q and Send-Q."
+      - "The burst must fit in the queue. Check that the server was restarted after the change."
+  - id: t2-slow
+    task: t2
+    desc: a fresh burst of connections is answered quickly
+    node: cl
+    cmd: sh /opt/lab/check-slow.sh
+    expect:
+      number: {regex: '^slow_5s=([0-9]+)', op: "<", value: 10}
+    hints:
+      - "`tail -f /run/m3/load.log` on cl shows each burst. A slow one waited for a retransmit."
+      - "While drops grow on sv, the client stays slow. Fix the queue limit first."
+solution:
+  - task: t1
+    node: sv
+    timeout: 60s
+    cmd: |-
+      n=
+      for i in $(seq 1 30); do
+        n=$(nstat -asz TcpExtListenDrops | awk '$1 == "TcpExtListenDrops" {print $2}')
+        [ "${n:-0}" -gt 0 ] && break
+        sleep 1
+      done
+      [ "${n:-0}" -gt 0 ] || { ss -ltn; nstat -asz | grep -i listen; exit 1; }
+      printf 'listen_drops=%s\nqueue_limit=1\n' "$n" > /root/results/m3-diag.txt
+  - task: t2
+    node: sv
+    timeout: 90s
+    cmd: |-
+      . /opt/lab/listener.sh
+      fail() {
+        ss -ltn; nstat -asz | grep -i listen; tail -n 5 /var/log/m3-srv.log
+        cat /run/m3/accepted
+        exit 1
+      }
+      sysctl -qw net.core.somaxconn=4096 || fail
+      printf 'backlog=1024\n' > /etc/m3/srv.conf
+      m3-ctl restart || fail
+      for i in $(seq 1 30); do
+        q=$(srv_queue)
+        [ "$q" != NA ] && [ "$q" -ge 128 ] && break
+        sleep 1
+      done
+      [ "$q" != NA ] && [ "$q" -ge 128 ] || fail
+      drops() { nstat -asz TcpExtListenDrops | awk '$1 == "TcpExtListenDrops" {print $2}'; }
+      for i in $(seq 1 8); do
+        a=$(drops); sleep 5; b=$(drops)
+        [ "$b" = "$a" ] && exit 0
+      done
+      fail
