@@ -83,8 +83,12 @@ solution:
       conf=/etc/dnsmasq.d/lab.conf
       sed -i 's/^adress=/address=/' "$conf"
       dnsmasq --test -C "$conf" 2>&1 || { cat "$conf"; exit 1; }
-      up() { ss -Hlun | grep -q '10\.0\.53\.53:53 '; }
-      up || setsid -f dnsmasq -C "$conf" </dev/null >>/var/log/dnsmasq.log 2>&1
+      up() { [ "$(sh /opt/lab/check-conf.sh 2>/dev/null)" = conf_ok=1 ]; }
+      if ! up; then
+        pkill -x dnsmasq || true
+        for i in $(seq 1 10); do pidof dnsmasq >/dev/null || break; sleep 1; done
+        setsid -f dnsmasq -C "$conf" </dev/null >>/var/log/dnsmasq.log 2>&1
+      fi
       for i in $(seq 1 30); do up && break; sleep 1; done
       up || { tail -n 20 /var/log/dnsmasq.log; ss -lunp; exit 1; }
   - task: t2

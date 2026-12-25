@@ -34,12 +34,12 @@ fixed.
 ### t2-dnsname
 
 Needs `getent hosts` and `dig` (no `@`) to give `10.0.80.81` for `api.lab.internal`, the first nameserver to be
-`10.0.53.53`, and no `/etc/hosts` line for the name. Measured, 5 runs each: `api_ok=0` broken, `api_ok=1` fixed.
+`10.0.53.53` (reached over `eth1`), and no `/etc/hosts` line for the name. Measured, 5 runs each: `api_ok=0` broken, `api_ok=1` fixed.
 
 ### t2-layers
 
 Needs `nameserver` and `nsswitch_hosts` in `/root/results/m2-dns.txt` to equal the live files, `dns` among the sources,
-and a live answer from the resolver. Measured, 5 runs each: `layers_ok=0` broken, `layers_ok=1` fixed.
+exactly one `hosts:` line (glibc on trixie uses the last one) and a live answer from the resolver over `eth1`. Measured, 5 runs each: `layers_ok=0` broken, `layers_ok=1` fixed.
 
 ### t3-web
 
@@ -56,6 +56,10 @@ hand-corrected line does not count), and a page starting `m2-web ok` fetched ove
 - dnsmasq detaches after starting; `-d` keeps it in the foreground (stop it with Ctrl-C, then start it normally).
 - A change to `lab.conf` needs a restart of dnsmasq (`pkill dnsmasq`, then start it): SIGHUP does not reread it.
 - All changes are lost on `mira lab reset`, which redeploys the lab.
+- The random token after `m2-web ok` in the page only marks it as made by web1 at this deploy. No check reads it.
+- Limit of the checks: they catch plausible shortcuts (hand-added hosts lines, a second resolver, a forged results
+  file). They do not defeat deliberate impersonation by root, such as putting another node's address on a node, a
+  server or proxy posing as the target, or replacing tools or check scripts.
 
 ## If stuck
 
