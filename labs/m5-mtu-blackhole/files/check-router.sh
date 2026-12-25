@@ -19,6 +19,11 @@ case "$route" in
 *"via $gw dev $wan "*) ;;
 *) bad "route to $dst: $route" ;;
 esac
+# policy rules can steer some traffic around the path that route lookups show
+rules4=$(ip -4 rule show | tr -s ' \t' ' ' | sed 's/ $//')
+[ "$rules4" = "0: from all lookup local
+32766: from all lookup main
+32767: from all lookup default" ] || bad "policy rules: $rules4"
 # configured routes only: a learned path MTU is a cache entry and is fine
 routes=$(ip -4 route show table all) || bad "cannot read routes"
 echo "$routes" | grep -v '^ *cache' | grep -qw mtu && bad "a route sets an mtu"

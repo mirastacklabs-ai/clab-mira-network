@@ -47,6 +47,7 @@ checks:
     desc: h1 downloads the whole 2 MiB file
     node: h1
     cmd: sh /opt/lab/check-big.sh
+    timeout: 30s
     expect:
       number: {regex: '^big_ok=([0-9]+)', op: "==", value: 1}
     hints:

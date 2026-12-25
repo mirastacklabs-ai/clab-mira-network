@@ -33,17 +33,17 @@ with TTL 62 (two routers). Broken: `big_ok=0` in 5 of 5 runs (timeout after 10 s
 
 ### t2-wan
 
-On r2: `eth1` MTU 1400, the route for traffic from h2 to h1 via `10.255.0.0` out of `eth1`, and no route with an
+On r2: only the three default policy rules, `eth1` MTU 1400, the route for traffic from h2 to h1 via `10.255.0.0` out of `eth1`, and no route with an
 `mtu`. Broken and fixed: `wan_mtu=1400`; `NA` when one of these is changed.
 
 ### t2-path
 
-On r1: `eth2` MTU 1400, the route for traffic from h1 to h2 via `10.255.0.1` out of `eth2`, no route with an `mtu`
+On r1: only the three default policy rules, `eth2` MTU 1400, the route for traffic from h1 to h2 via `10.255.0.1` out of `eth2`, no route with an `mtu`
 and nothing listening on port 8080. Broken and fixed: `path_ok=1`; `0` when one of these is changed.
 
 ### t2-hosts
 
-On h2: MTU 1500, `tcp_mtu_probing` 0, `ip_no_pmtu_disc` 0, no route with an `mtu`, `window` or `advmss`, the route to h1 through
+On h2: only the three default policy rules, MTU 1500, `tcp_mtu_probing` 0, `ip_no_pmtu_disc` 0, no route with an `mtu`, `window` or `advmss`, the route to h1 through
 r2, no nftables rule rewriting the MSS or the DF bit, and port 8080 served by `busybox httpd`. The learned path MTU of the route cache is allowed: after
 the ICMP fix h2 shows `mtu 1400` in `ip route get 10.0.1.1`, an exception that expires, not a configured lock. Broken and fixed without workarounds: `hosts_ok=1`; `0` with a workaround.
 

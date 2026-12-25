@@ -17,6 +17,11 @@ mtu=$(ip -j link show eth1 | jq -r '.[0].mtu')
 [ "$mtu" = 1500 ] || bad "eth1 mtu is $mtu"
 [ "$(sysctl -n net.ipv4.tcp_mtu_probing)" = 0 ] || bad "tcp_mtu_probing is on"
 [ "$(sysctl -n net.ipv4.ip_no_pmtu_disc)" = 0 ] || bad "path MTU discovery is off"
+# policy rules can steer some traffic around the path that route lookups show
+rules4=$(ip -4 rule show | tr -s ' \t' ' ' | sed 's/ $//')
+[ "$rules4" = "0: from all lookup local
+32766: from all lookup main
+32767: from all lookup default" ] || bad "policy rules: $rules4"
 # configured routes only: a learned path MTU is a cache entry and is fine
 routes=$(ip -4 route show table all) || bad "cannot read routes"
 echo "$routes" | grep -v '^ *cache' | grep -qwE 'mtu|window' && bad "a route sets an mtu or window"
