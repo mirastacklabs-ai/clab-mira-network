@@ -342,7 +342,7 @@ drawing brief for the videos.
 - Boxes `cl`, `fw`, `sv` with `eth1` and `eth2` on fw
 - SYN arrow cl to sv passing; SYN-ACK arrow back stopping at `eth2`
 - Inside fw, a table icon labelled `conntrack: 20 new per second x 3600 s`
-- A gauge labelled `budget 1024` <!-- confirm at G1 -->
+- A gauge labelled `budget 1024`
 - A locked door on sv port `2222`
 
 ### 4. The fault
@@ -351,7 +351,7 @@ drawing brief for the videos.
 - UDP timeout of 3600 s
 - The budget fills and new flows drop
 
-> Debrief only. <!-- confirm at G1 -->
+> Debrief only.
 
 ### 5. Diagnosis path
 

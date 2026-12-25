@@ -1,5 +1,21 @@
 # M6 teacher notes
 
+<!-- session-rules:begin (generated from teacher/session-rules.md by make sync-rules) -->
+
+## Session rules (tutor)
+
+- Coach; do not give the answer. Never quote `teacher/answers/` or `solution.md`.
+- Use the check's hints first, in order (`mira lab hint --check <check-id>`); no solution step before both.
+- Ask before applying a fix, and before `mira lab solution`, with or without `--apply`.
+- Never write the learner's `/root/results` files.
+- In M8 name no cause, not even as a list of suspects.
+- `show` has no network commands (no `ip`, `ss`, `tc`, `nft`, `dig`, `ping`, `tcpdump`). Give the learner one command
+  and the node to run it on, ask for the pasted output, and never guess it.
+- Node shell: `docker exec -it clab-mira-network-<lab id>-<node> bash` (macOS: add `--context colima-mira-lab` after
+  `docker`).
+
+<!-- session-rules:end -->
+
 ## Learning goals
 
 - Explain why a reply passes a drop-by-default firewall only through a rule on `ct state established,related`.
@@ -14,7 +30,18 @@
 
 ## Checks
 
-Values are what each check prints in the broken lab and after the fix. Ranges are from arm64; amd64 is pending.
+Values are what each check prints in the broken lab and after the fix. The table ranges are from the CI probe (run
+51843342286): 5 broken and 5 fixed independent deploys on each of amd64 and arm64, at lab commit 6caa35c (later commits
+changed only check bookkeeping and guards, not the measured quantities). Other values were measured on arm64 (colima).
+
+| Quantity | amd64 broken | amd64 fixed | arm64 broken | arm64 fixed |
+|---|---|---|---|---|
+| Table entries (`ct_count`) | 1024 | 201 to 202 | 1024 | 200 to 202 |
+| `ct_growth_6s`, with room in the table | 118 to 121 | -1 to 0 | 118 to 120 | 0 to 1 |
+
+Both thresholds meet plan §5 on both architectures: 512 against 202 fixed and 1024 broken, and 40 against at most 1
+fixed and at least 118 broken. In the untouched broken lab both checks print `NA`; the broken values were read with the
+table cleared or directly.
 
 ### t1-web
 
@@ -49,7 +76,7 @@ Expired entries are evicted before counting. `NA` when no telemetry is accepted 
 says `notrack`.
 
 Measured: broken, the table holds 1024 entries (5 readings) and the check prints `NA` because no telemetry is
-accepted; fixed with a 10 s timeout, `ct_count` 211 to 216. With the leaker stopped: `NA`.
+accepted; fixed with a 10 s timeout, `ct_count` 211 to 216 (colima). With the leaker stopped: `NA`.
 
 ### t2-steady
 

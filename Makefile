@@ -28,19 +28,19 @@ UID_GID := $(shell id -u):$(shell id -g)
 RUN      = $(DOCKER) run --rm --user $(UID_GID) -v "$(CURDIR)":/w -w /w
 
 .DEFAULT_GOAL := help
-.PHONY: help lint lint-md lint-sh lint-yaml version-check contract-check validate dev-mira \
+.PHONY: help lint lint-md lint-sh lint-yaml version-check contract-check rules-check sync-rules validate dev-mira \
         image image-smoke course.tar.gz verify clean
 
 help: ## Show this help
 	@awk 'BEGIN{FS=":.*## "} /^[a-zA-Z0-9_.-]+:.*## /{printf "  \033[36m%-15s\033[0m %s\n",$$1,$$2}' $(MAKEFILE_LIST)
 
-lint: lint-md lint-sh lint-yaml version-check contract-check validate ## All checks
+lint: lint-md lint-sh lint-yaml version-check contract-check rules-check validate ## All checks
 
 lint-md: ## Lint Markdown
 	$(RUN) $(MDLINT_IMAGE) "**/*.md"
 
-lint-sh: ## shellcheck every *.sh and every sh-shebang script under labs/*/files (and below) and images/
-	@files="$$(find images $(wildcard labs/*/files) -type f | sort | while IFS= read -r f; do \
+lint-sh: ## shellcheck every *.sh and every sh-shebang script under labs/*/files (and below), images/ and scripts/
+	@files="$$(find images scripts $(wildcard labs/*/files) -type f | sort | while IFS= read -r f; do \
 	  case "$$f" in (*.sh) echo "$$f" ;; (*) if head -n1 "$$f" | grep -q '^#!.*sh'; then echo "$$f"; fi ;; esac; done)"; \
 	if [ -z "$$files" ]; then echo "lint-sh: no scripts"; else echo "lint-sh:" $$files; $(RUN) $(SHELLCHECK_IMAGE) -s sh $$files; fi
 
@@ -65,6 +65,12 @@ contract-check: ## telemetry off, defaults.kind set, every files/src/Makefile id
 	  m=$$d/files/src/Makefile; if [ -f $$m ]; then [ -n "$$first" ] || first=$$m; \
 	    cmp "$$first" $$m || { echo "FAIL: $$m differs from $$first"; rc=1; }; fi; \
 	done; exit $$rc
+
+sync-rules: ## Copy teacher/session-rules.md into every labs/*/teacher.md
+	$(RUN) $(TAR_IMAGE) sh scripts/sync-rules.sh
+
+rules-check: ## Every labs/*/teacher.md carries the current session rules
+	$(RUN) $(TAR_IMAGE) sh scripts/sync-rules.sh --check
 
 validate: dev-mira ## core's own validation of every lab
 	MIRA_LAB_HOME="$(LAB_HOME)/validate" $(MIRA) course add ./
