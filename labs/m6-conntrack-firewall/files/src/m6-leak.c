@@ -13,7 +13,7 @@
 int main(void)
 {
 	struct sockaddr_in to = {.sin_family = AF_INET, .sin_port = htons(5140)};
-	struct timespec next;
+	struct timespec next, now;
 	unsigned long sent = 0;
 
 	inet_pton(AF_INET, "10.0.2.1", &to.sin_addr);
@@ -39,6 +39,11 @@ int main(void)
 			next.tv_nsec -= 1000000000L;
 			next.tv_sec++;
 		}
+		/* more than 1 s late: drop the backlog instead of bursting */
+		clock_gettime(CLOCK_MONOTONIC, &now);
+		if (now.tv_sec - next.tv_sec > 1 ||
+		    (now.tv_sec - next.tv_sec == 1 && now.tv_nsec > next.tv_nsec))
+			next = now;
 		clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL);
 	}
 }

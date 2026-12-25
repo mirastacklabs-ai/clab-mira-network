@@ -38,7 +38,7 @@ checks:
     expect:
       number: {regex: '^admin_blocked=([0-9]+)', op: "==", value: 1}
     hints:
-      - "`nc -v -z -w 2 10.0.2.1 2222` should time out, while port 8080 connects."
+      - "`nc -v -z -w 2 10.0.2.1 2222` should not connect, while port 8080 does."
       - "A firewall that drops by default only needs rules for what you want. Keep the port 2222 traffic without one."
   - id: t1-policy
     task: t1

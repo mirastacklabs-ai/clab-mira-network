@@ -14,34 +14,39 @@
 
 ## Checks
 
-Values are what each check prints in the broken lab and after the fix.
+Values are what each check prints in the broken lab and after the fix. Ranges are from arm64; amd64 is pending.
 
 ### t1-web
 
 Needs `10.0.2.1` to be routed through `10.0.1.254` and the page to start with `m6-web ok`, on a socket bound to
-`eth1`, so replies that sv sends around the firewall over `eth0` do not count.
+`eth1`, with only the default routing policy rules on cl, so replies that sv sends around the firewall over `eth0` do not count.
 
 Measured on arm64: `web_ok=0` broken, `web_ok=1` fixed.
 
 ### t1-admin
 
-Needs port 8080 to connect and port 2222 to time out in the same check. A refused connect (no listener) does not
-count, and neither does a silent port while nothing gets through.
+Needs port 8080 to connect and port 2222 not to (dropped or rejected) in the same check, both on sockets bound to
+`eth1` and with only the default routing policy rules on cl. A blocked port while nothing gets through does not
+count.
 
 Measured: `admin_blocked=0` broken (nothing gets through), `admin_blocked=1` fixed, `0` with an allow-all ruleset.
 
 ### t1-policy
 
-Needs a forward hook with `policy drop`, the budget rule first with `over 1024` or more, no jump or goto, and every
-accept rule matching on `ct state` or a destination port.
+Needs a forward hook with `policy drop`, the budget rule first with `over 1024` or more, no jump, goto, vmap or queue,
+and only two kinds of accept rule: `ct state` within `established,related`, or `ct state new` with a destination port
+of 8080 or 5140.
 
 Measured: `policy_ok=1` in the broken lab (the fault leaves the policy and the budget alone) and after the fix,
-`0` with a flushed ruleset, `policy accept`, an unconditional accept, `iif "eth2" accept` or no budget rule.
+`0` with a flushed ruleset, `policy accept`, an unconditional accept, `iif "eth2" accept`, no budget rule,
+`tcp dport 32768-60999 accept`, `tcp dport != 2222 accept`, `ct state new,established,related accept` or
+`ct state != invalid accept`.
 
 ### t2-headroom
 
 Needs the telemetry rule's counter to advance by at least 20 in 2 s, then at most 512 entries (half the budget).
-Expired entries are evicted before counting. `NA` when no telemetry is accepted.
+Expired entries are evicted before counting. `NA` when no telemetry is accepted (after a second sample) or any rule
+says `notrack`.
 
 Measured: broken, the table holds 1024 entries (5 readings) and the check prints `NA` because no telemetry is
 accepted; fixed with a 10 s timeout, `ct_count` 211 to 216. With the leaker stopped: `NA`.
@@ -62,6 +67,8 @@ Measured: `cause_ok=0` broken, `1` fixed, `0` for `udp_timeout_was=30` or a live
 
 ## Sim pitfalls
 
+- The checks stop shortcuts, not impersonation: root on a node can take another node's address, proxy as sv or
+  replace tools.
 - The budget is an nftables `ct count` rule, not `nf_conntrack_max`, which belongs to the whole VM.
 - With the budget used up, a correct forward rule still drops new connections until entries are removed.
 - Reloading `/etc/nftables.conf` restores the fault in task 1 and restarts the budget's own count and the counters;
