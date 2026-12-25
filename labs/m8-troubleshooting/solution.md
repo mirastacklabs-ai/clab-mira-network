@@ -1,6 +1,6 @@
 # M8 solution
 
-Open a node with `mira lab shell <node>`. Work from the symptoms: `/run/m8/slo.why` on c1 lists which of them a
+Open a node with `docker exec -it clab-mira-network-m8-troubleshooting-<node> bash`. Work from the symptoms: `/run/m8/slo.why` on c1 lists which of them a
 sample failed.
 
 ## Task 1: Make names resolve fast every time
