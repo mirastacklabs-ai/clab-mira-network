@@ -16,7 +16,12 @@ if curl -q -fsS --noproxy '*' --max-time 10 -o "$tmp" "$url/big.bin" 2>/tmp/curl
 	elif [ $((rx1 - rx0)) -lt 2097152 ]; then
 		echo "the file did not arrive on eth1 (rx grew by $((rx1 - rx0)) bytes)" >&2
 	else
-		ok=1
+		pings=$(ping -c3 -W1 -i0.2 10.0.2.1 2>/dev/null | grep ' from 10\.0\.2\.1: ')
+		if [ -n "$pings" ] && ! echo "$pings" | grep -qv ' ttl=62 '; then
+			ok=1
+		else
+			echo "h2 is not two routers away: ${pings:-no reply}" >&2
+		fi
 	fi
 else
 	echo "download failed: $(cat /tmp/curl.err) ($(wc -c <"$tmp") bytes)" >&2

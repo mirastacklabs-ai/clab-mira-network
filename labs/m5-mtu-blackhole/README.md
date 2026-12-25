@@ -11,10 +11,10 @@ mira lab shell h1
 
 ```text
 h1 eth1 10.0.1.1/24 ─ eth1 r1 eth2 10.255.0.0/31 ═ 10.255.0.1/31 eth1 r2 eth2 10.0.2.254/24 ─ eth1 10.0.2.1/24 h2
-                                     (the "WAN" link: MTU 1400 on both ends)
+                                     (the "WAN" link: the provider's smaller MTU)
 ```
 
-The 1400 byte WAN link is a limit of the provider and stays as it is. h2 serves HTTP on port 8080:
+The WAN link's smaller MTU is a limit of the provider and stays as it is. h2 serves HTTP on port 8080:
 `/small.txt` (1 KiB), `/big.bin` (2 MiB) and `/big.sha256`. `eth0` on each node is the management interface; leave
 it alone.
 
@@ -43,8 +43,8 @@ icmp_dropped_by=<router name>
 
 ## Task 2: Make big transfers work
 
-Make `curl -o /dev/null --max-time 10 http://10.0.2.1:8080/big.bin` on h1 complete. Fix the network: the WAN MTU
-stays 1400, and h1 and h2 keep their MTU, their path MTU settings and their routes.
+Make `curl -o /dev/null --max-time 10 http://10.0.2.1:8080/big.bin` on h1 complete. Fix the network: the
+provider's MTU stays as it is, and h1 and h2 keep their MTU, their path MTU settings and their routes.
 
 Check your work with `mira lab check`; `mira lab hint --check <check-id>` helps with one check.
 
@@ -52,5 +52,5 @@ Check your work with `mira lab check`; `mira lab hint --check <check-id>` helps 
 
 | Real | Modelled or limited |
 |---|---|
-| Path MTU discovery, ICMP "fragmentation needed", TCP MSS, nftables | The 1400 byte "WAN" is a veth with a lowered MTU; real causes are tunnels, VPNs and PPPoE |
-| The blackhole is a firewall rule on a router | h1's route to the lab sets `advmss 1460`, so what h1 learns from its own pings does not shrink its downloads |
+| Path MTU discovery, ICMP "fragmentation needed", TCP MSS | The "WAN" is a veth with a lowered MTU; real causes are tunnels, VPNs and PPPoE |
+| The blackhole is modelled on the path | h1's route to the lab sets `advmss 1460`, so what h1 learns from its own pings does not shrink its downloads |

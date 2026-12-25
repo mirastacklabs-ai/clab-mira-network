@@ -7,7 +7,7 @@ ok=0
 saved=$(awk -F= '{ k = tolower($1); gsub(/[ \t\r]/, "", k) } k == "icmp_dropped_by" { v = tolower($2); gsub(/[ \t\r]/, "", v) } END { print v }' "$f" 2>/dev/null)
 if [ "$saved" != r2 ]; then
 	echo "icmp_dropped_by in $f is ${saved:-missing}" >&2
-elif ping -c1 -W1 10.0.2.1 >/dev/null 2>&1; then
+elif ping -c3 -W1 10.0.2.1 >/dev/null 2>&1; then
 	ok=1
 else
 	echo "10.0.2.1 does not answer" >&2

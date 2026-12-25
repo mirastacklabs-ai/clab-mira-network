@@ -27,16 +27,24 @@ Needs `icmp_dropped_by=r2` in the same file and a live ping reply from h2. Broke
 ### t2-big
 
 Downloads `big.bin` with a 10 s limit. Needs 2097152 bytes, the served sha256, and at least that many bytes received
-on h1's `eth1`, so a route through the management network does not count. Broken: `big_ok=0` in 5 of 5 runs (timeout after 10 s with 0 bytes). Fixed: `big_ok=1` in 5 of 5 runs.
+on h1's `eth1`, so a route through the management network does not count. h2 must also answer three pings
+with TTL 62 (two routers). Broken: `big_ok=0` in 5 of 5 runs (timeout after 10 s with 0 bytes). Fixed: `big_ok=1` in 5 of 5 runs, the check taking
+437 to 448 ms.
 
 ### t2-wan
 
-Reads the MTU of r2's `eth1`, which must stay 1400. Broken and fixed: `wan_mtu=1400`; `1500` after raising it.
+On r2: `eth1` MTU 1400, the route for traffic from h2 to h1 via `10.255.0.0` out of `eth1`, and no route with an
+`mtu`. Broken and fixed: `wan_mtu=1400`; `NA` when one of these is changed.
+
+### t2-path
+
+On r1: `eth2` MTU 1400, the route for traffic from h1 to h2 via `10.255.0.1` out of `eth2`, no route with an `mtu`
+and nothing listening on port 8080. Broken and fixed: `path_ok=1`; `0` when one of these is changed.
 
 ### t2-hosts
 
 On h2: MTU 1500, `tcp_mtu_probing` 0, `ip_no_pmtu_disc` 0, no route with an `mtu`, `window` or `advmss`, the route to h1 through
-r2, and no nftables rule rewriting the MSS or the DF bit. The learned path MTU of the route cache is allowed: after
+r2, no nftables rule rewriting the MSS or the DF bit, and port 8080 served by `busybox httpd`. The learned path MTU of the route cache is allowed: after
 the ICMP fix h2 shows `mtu 1400` in `ip route get 10.0.1.1`, an exception that expires, not a configured lock. Broken and fixed without workarounds: `hosts_ok=1`; `0` with a workaround.
 
 ### t2-h1
@@ -49,7 +57,14 @@ The same on h1, whose route to the lab must keep `advmss 1460` as set at start. 
   MSS it advertises, and the download would work for ten minutes with nothing fixed.
 - h1 learns the path MTU from r1, so after one failed probe `ping` reports "message too long" locally.
 - h2's learned path MTU expires after ten minutes. `mira lab reset` also clears it.
-- A rule on r2 or r1 that clears the DF bit would also let the download through, by fragmenting.
+- Clearing the DF bit on a router (the routers then fragment) also passes. Accept it as a network-side fix and
+  discuss why fragmenting is the weaker choice.
+- The fault is a `drop` rule for ICMP destination-unreachable in r2's `output` chain, on top of the lowered WAN MTU.
+- If the ICMP fix is reverted, the download keeps working until h2's cached path MTU expires. `ip route flush cache`
+  on h2 shows the truth.
+- The checks defeat shortcuts such as host settings, route metrics, other paths and forged files. They do not try to
+  defeat deliberate impersonation by root: another node's address on a node, a proxy posing as h2, `LD_PRELOAD`,
+  `tc pedit` rewrites, bind mounts over `/opt/lab` or replaced tools.
 
 ## If stuck
 

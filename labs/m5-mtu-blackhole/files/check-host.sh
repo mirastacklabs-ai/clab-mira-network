@@ -36,6 +36,17 @@ if [ -n "$advmss" ]; then
 	*) bad "the route to $peer lost advmss $advmss" ;;
 	esac
 fi
+if [ "$1" = h2 ]; then
+	pids=$(ss -Htlnp 'sport = :8080' | grep -o 'pid=[0-9]*' | cut -d= -f2)
+	[ -n "$pids" ] || bad "nothing listens on port 8080"
+	for pid in $pids; do
+		cmd=$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null)
+		case "$cmd" in
+		"busybox httpd "*) ;;
+		*) bad "port 8080 is served by: $cmd" ;;
+		esac
+	done
+fi
 rules=$(nft list ruleset 2>/dev/null) || bad "cannot read the ruleset"
 echo "$rules" | grep -qE 'maxseg|frag-off' && bad "a local nft rule rewrites packets"
 printf '%s=%s' "$key" "$ok"

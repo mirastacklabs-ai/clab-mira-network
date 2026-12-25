@@ -11,9 +11,9 @@ ready:
     - node: r2
       cmd: 'test -f /run/mira/ready && ip link show eth1 | grep -q "mtu 1400" && nft list table inet edge | grep -q "destination-unreachable counter .* drop"'
     - node: h2
-      cmd: 'test -f /run/mira/ready && curl -fsS --max-time 3 -o /dev/null http://10.0.2.1:8080/small.txt'
+      cmd: 'test -f /run/mira/ready && curl -fsS --max-time 3 -o /dev/null http://10.0.2.1:8080/small.txt && ! ip route get 10.0.1.1 | grep -qw mtu'
     - node: h1
-      cmd: 'test -f /run/mira/ready && curl -fsS --max-time 3 -o /dev/null http://10.0.2.1:8080/small.txt'
+      cmd: 'test -f /run/mira/ready && curl -fsS --max-time 3 -o /dev/null http://10.0.2.1:8080/small.txt && ip route get 10.0.2.1 | grep -q "advmss 1460"'
     - node: r1
       cmd: 'test -f /run/mira/ready && ip link show eth2 | grep -q "mtu 1400"'
 tasks:
@@ -54,14 +54,24 @@ checks:
       - "Either the network tells h2 that its packets are too big, or a router changes what the two ends agree on in the TCP handshake."
   - id: t2-wan
     task: t2
-    desc: the provider link keeps its MTU of 1400
+    desc: the provider's MTU stays as it is, and r2 still uses that link
     node: r2
-    cmd: "printf 'wan_mtu=%s' \"$(ip -j link show eth1 | jq -r '.[0].mtu // \"NA\"')\""
+    cmd: sh /opt/lab/check-router.sh r2
     expect:
       number: {regex: '^wan_mtu=([0-9]+)', op: "==", value: 1400}
     hints:
       - "The WAN link's MTU belongs to the provider. It is not yours to change."
-      - "Put r2's eth1 back to 1400 and fix the problem somewhere else."
+      - "Give r2's eth1 and its route to h1 their original settings, and fix the problem somewhere else."
+  - id: t2-path
+    task: t2
+    desc: r1 still sends to h2 over the provider link
+    node: r1
+    cmd: sh /opt/lab/check-router.sh r1
+    expect:
+      number: {regex: '^path_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "r1 is the other end of the provider link: its MTU, routes and services are not what is broken."
+      - "Compare `ip link show eth2`, `ip route show table all` and `ss -ltn` on r1 with the topology in the README."
   - id: t2-hosts
     task: t2
     desc: the server h2 has no local workaround
@@ -94,7 +104,7 @@ solution:
         if ping -M do -c1 -W1 -s "$mid" 10.0.2.1 >/dev/null 2>&1; then lo=$mid; else hi=$mid; fi
       done
       mtu=$((lo + 28))
-      [ "$mtu" -eq 1400 ] || { echo "measured $mtu"; ip route get 10.0.2.1; tracepath -n 10.0.2.1; exit 1; }
+      [ "$mtu" -eq 1400 ] || { ip route get 10.0.2.1; echo "measured $mtu"; tracepath -n -m 4 10.0.2.1; exit 1; }
       printf 'path_mtu=%s\nicmp_dropped_by=r2\n' "$mtu" > /root/results/m5-mtu.txt
   - task: t2
     node: r2
@@ -110,7 +120,7 @@ solution:
         }
       }
       CONF
-      nft -f /etc/nftables.conf || { nft list ruleset; exit 1; }
+      nft -f /etc/nftables.conf || { ip route get 10.0.1.1; nft list ruleset; exit 1; }
   - task: t2
     node: h1
     timeout: 60s
@@ -120,7 +130,7 @@ solution:
         [ "$out" = big_ok=1 ] && exit 0
         sleep 1
       done
-      cat /tmp/big.err
       ip route get 10.0.2.1
-      tracepath -n 10.0.2.1
+      cat /tmp/big.err
+      tracepath -n -m 4 10.0.2.1
       exit 1
