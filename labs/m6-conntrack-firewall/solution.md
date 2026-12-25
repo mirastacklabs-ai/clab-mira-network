@@ -1,6 +1,6 @@
 # M6 solution
 
-Open a node with `mira lab shell <node>`.
+Open a node with `docker exec -it clab-mira-network-m6-conntrack-firewall-<node> bash`.
 
 ## Task 1: Let the replies back
 

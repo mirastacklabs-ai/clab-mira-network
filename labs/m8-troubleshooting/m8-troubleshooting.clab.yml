@@ -4,7 +4,7 @@ name: m8-troubleshooting
 topology:
   defaults:
     kind: linux
-    image: ghcr.io/mirastacklabs-ai/mira-network-node:0.1.0
+    image: ghcr.io/mirastacklabs-ai/mira-network-node:0.1.1
     image-pull-policy: IfNotPresent
     binds:
       - files:/opt/lab:ro

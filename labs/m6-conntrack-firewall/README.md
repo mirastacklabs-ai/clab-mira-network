@@ -4,8 +4,11 @@ Level: L3. A client cannot load a web page through a stateful firewall, and the 
 
 ```sh
 mira lab start network/m6
-mira lab shell fw
+docker exec -it clab-mira-network-m6-conntrack-firewall-fw bash
 ```
+
+The last command opens a shell on `fw`; change the node name for the others. On macOS, add
+`--context colima-mira-lab` after `docker` (see [Getting started](https://github.com/mirastacklabs-ai/clab-mira-network/blob/main/docs/guide/getting-started.md#5-open-a-shell-on-a-node)).
 
 Allow about a minute after start: the lab is ready once the table is nearly full.
 

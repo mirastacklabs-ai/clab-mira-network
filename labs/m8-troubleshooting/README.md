@@ -6,8 +6,11 @@ Level: L4 (capstone). A ticket, and no cause.
 
 ```sh
 mira lab start network/m8
-mira lab shell c1
+docker exec -it clab-mira-network-m8-troubleshooting-c1 bash
 ```
+
+The last command opens a shell on `c1`; change the node name for the others. On macOS, add
+`--context colima-mira-lab` after `docker` (see [Getting started](https://github.com/mirastacklabs-ai/clab-mira-network/blob/main/docs/guide/getting-started.md#5-open-a-shell-on-a-node)).
 
 ## Topology
 
