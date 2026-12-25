@@ -4,8 +4,11 @@ Level: L3. h1 can ping h2 and fetch a small page from it, but a large download f
 
 ```sh
 mira lab start network/m5
-mira lab shell h1
+docker exec -it clab-mira-network-m5-mtu-blackhole-h1 bash
 ```
+
+The last command opens a shell on `h1`; change the node name for the others. On macOS, add
+`--context colima-mira-lab` after `docker` (see [Getting started](https://github.com/mirastacklabs-ai/clab-mira-network/blob/main/docs/guide/getting-started.md#5-open-a-shell-on-a-node)).
 
 ## Topology
 

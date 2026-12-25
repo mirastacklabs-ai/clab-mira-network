@@ -1,6 +1,7 @@
 # M3 solution
 
-Open a node with `mira lab shell <node>`.
+Open a node with `docker exec -it clab-mira-network-m3-tcp-backlog-<node> bash`
+(macOS: see the README).
 
 ## Task 1: Find the drops
 

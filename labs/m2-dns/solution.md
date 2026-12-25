@@ -1,6 +1,7 @@
 # M2 solution
 
-Open a node with `mira lab shell <node>`.
+Open a node with `docker exec -it clab-mira-network-m2-dns-<node> bash`
+(macOS: see the README).
 
 ## Task 1: Bring the resolver back
 

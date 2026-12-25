@@ -4,8 +4,11 @@ Level: L2. Transfers from h1 to h2 are slow and resend data. Find which hop lose
 
 ```sh
 mira lab start network/m4
-mira lab shell h1
+docker exec -it clab-mira-network-m4-loss-retransmits-h1 bash
 ```
+
+The last command opens a shell on `h1`; change the node name for the others. On macOS, add
+`--context colima-mira-lab` after `docker` (see [Getting started](https://github.com/mirastacklabs-ai/clab-mira-network/blob/main/docs/guide/getting-started.md#5-open-a-shell-on-a-node)).
 
 ## Topology
 

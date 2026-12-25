@@ -4,8 +4,11 @@ Level: L2. A client opens connections to a server in bursts. Some are slow or fa
 
 ```sh
 mira lab start network/m3
-mira lab shell sv
+docker exec -it clab-mira-network-m3-tcp-backlog-sv bash
 ```
+
+The last command opens a shell on `sv`; change the node name for the others. On macOS, add
+`--context colima-mira-lab` after `docker` (see [Getting started](https://github.com/mirastacklabs-ai/clab-mira-network/blob/main/docs/guide/getting-started.md#5-open-a-shell-on-a-node)).
 
 ## Topology
 

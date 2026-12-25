@@ -4,8 +4,11 @@ Level: L2. A client cannot reach a web server by name.
 
 ```sh
 mira lab start network/m2
-mira lab shell c1
+docker exec -it clab-mira-network-m2-dns-c1 bash
 ```
+
+The last command opens a shell on `c1`; change the node name for the others. On macOS, add
+`--context colima-mira-lab` after `docker` (see [Getting started](https://github.com/mirastacklabs-ai/clab-mira-network/blob/main/docs/guide/getting-started.md#5-open-a-shell-on-a-node)).
 
 ## Topology
 

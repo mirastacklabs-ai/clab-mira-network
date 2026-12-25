@@ -15,8 +15,9 @@
 
 ## Checks
 
-Ranges are provisional: arm64 (colima, kernel 7.3), 6 broken and 6 fixed runs on one lab deploy; amd64 pending the CI
-probe. The load sends 64 connections per second and the server works about 3 ms on each.
+Ranges are from the CI probe (run 51842613779): 5 broken and 5 fixed deploys on each of amd64 and arm64. The load
+sends 64 connections per second and the server works about 3 ms on each. Rows that change only one setting were
+measured on arm64 (colima, kernel 7.3).
 
 ### t1-diag
 
@@ -39,8 +40,10 @@ arrives in bursts, and more than a queue of 8 can hold) and the listener of t2-q
 
 | State | drops in 5 s | accepted in 5 s | peak Recv-Q | printed |
 |---|---|---|---|---|
-| Broken (6 runs) | 2347 to 2884 | 104 to 131 | 2 | `NA` |
-| Fixed (6 runs) | 0 | 320 to 348 | 62 to 63 | `drops_5s=0` |
+| Broken, amd64 | 2396 to 2579 | 107 to 117 | 2 | `NA` |
+| Broken, arm64 | 2364 to 2498 | 111 to 119 | 2 | `NA` |
+| Fixed, amd64 | 0 | 318 to 353 | 62 to 63 | `drops_5s=0` |
+| Fixed, arm64 | 0 | 320 to 407 | 61 to 63 | `drops_5s=0` |
 | Only backlog raised | 1473 to 1768 | 345 to 372 | 9 | `NA` |
 | Only `somaxconn` raised | 2425 to 2810 | 96 to 110 | 2 | `NA` |
 | Load slowed to 10 ms between connects, queue 1 | 0 to 220 | 319 to 322 | 1 to 2 | `NA` |
@@ -48,8 +51,8 @@ arrives in bursts, and more than a queue of 8 can hold) and the listener of t2-q
 ### t2-slow
 
 The check waits for a load burst to finish (at most 3 s), then sends its own burst of 64 connections (`m3-probe`) and
-counts those with no `ok` within 900 ms. Threshold `< 10`. Broken (11 runs): 61 to 63. Fixed (11 runs): 0. Only the
-backlog raised: 54. Only `somaxconn` raised: 61. A stopped load gives `NA`.
+counts those with no `ok` within 900 ms. Threshold `< 10`. Broken: 61 to 62 (amd64), 61 to 64 (arm64). Fixed: 0 on
+both. Only the backlog raised: 54. Only `somaxconn` raised: 61. A stopped load gives `NA`.
 
 To print one measurement of a started lab:
 

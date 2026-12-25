@@ -47,6 +47,8 @@ Fixed: `ttl_ok=1`.
 - `eth0` is the management interface and holds the default route. A packet with no lab route leaves through it.
 - The neighbour entry ages: `STALE` is normal for an idle one.
 - `ip` changes are lost on `mira lab reset`, which redeploys the lab.
+- The checks stop shortcuts such as a forged results file or an added address, not deliberate impersonation by root:
+  another node's address on a node, a proxy posing as the target, or replaced tools and check scripts.
 
 ## If stuck
 

@@ -52,6 +52,20 @@ rm "$slot/owner" && rmdir "$slot"
 
 Never pass `--name` to `mira lab start`: the default name keeps containers unique per lab.
 
+## What checks defend against
+
+Learners are root in privileged nodes, so checks have a stated limit (plan D19).
+
+- In scope, and checks must defeat them: a forged results file, a stopped or slowed generator, allow-all or flushed
+  firewalls, static or policy routes standing in for the protocol, routing around the faulty element (also over the
+  `eth0` management network), host-side workarounds (MTU, route `mtu` or `advmss`, `tcp_mtu_probing`, sysctls),
+  removing a security control on both ends, and changed thresholds.
+- Out of scope: deliberate impersonation by root, such as another node's address on a node, a proxy or server posing
+  as the target, `LD_PRELOAD`, `tc pedit` rewrites, bind mounts over `/opt/lab` or replaced tools.
+  [mira-lab-core issue #13](https://github.com/mirastacklabs-ai/mira-lab-core/issues/13) tracks this limit.
+
+Each lab's `teacher.md` states the limit under Sim pitfalls.
+
 ## Things that bite
 
 - `expect.regex` sees the raw stdout. A trailing newline defeats `$`, so print values with `printf 'key=%s' "$v"`,

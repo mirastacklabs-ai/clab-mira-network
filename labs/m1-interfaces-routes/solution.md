@@ -1,6 +1,7 @@
 # M1 solution
 
-Open a node with `mira lab shell <node>`.
+Open a node with `docker exec -it clab-mira-network-m1-interfaces-routes-<node> bash`
+(macOS: see the README).
 
 ## Task 1: Fix h1's next hop
 
