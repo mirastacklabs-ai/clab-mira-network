@@ -1,0 +1,43 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# m3-ctl start|stop|restart: run m3-srv, which reads /etc/m3/srv.conf at start.
+set -eu
+
+start() {
+	if pgrep -x m3-srv >/dev/null; then
+		echo "m3-srv is already running"
+		return 0
+	fi
+	mkdir -p /run/m3
+	setsid -f /usr/local/bin/m3-srv </dev/null >>/var/log/m3-srv.log 2>&1
+	for _ in $(seq 1 50); do
+		ss -ltnH 'sport = :8080' | grep -q . && return 0
+		sleep 0.1
+	done
+	echo "m3-srv did not start:"
+	tail -n 3 /var/log/m3-srv.log
+	return 1
+}
+
+stop() {
+	pkill -x m3-srv || return 0
+	for _ in $(seq 1 50); do
+		pgrep -x m3-srv >/dev/null || return 0
+		sleep 0.1
+	done
+	echo "m3-srv did not stop"
+	return 1
+}
+
+case "${1:-}" in
+start) start ;;
+stop) stop ;;
+restart)
+	stop
+	start
+	;;
+*)
+	echo "usage: m3-ctl start|stop|restart" >&2
+	exit 2
+	;;
+esac

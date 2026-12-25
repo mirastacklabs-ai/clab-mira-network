@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0
+# M3: a client and a server. Faults start in files/start.sh (spoilers).
+name: m3-tcp-backlog
+topology:
+  defaults:
+    kind: linux
+    image: ghcr.io/mirastacklabs-ai/mira-network-node:0.1.0
+    image-pull-policy: IfNotPresent
+    binds:
+      - files:/opt/lab:ro
+  nodes:
+    cl:
+      exec:
+        - sh /opt/lab/start.sh cl
+    sv:
+      exec:
+        - sh /opt/lab/start.sh sv
+  links:
+    - endpoints: ["cl:eth1", "sv:eth1"]
+      mtu: 1500
