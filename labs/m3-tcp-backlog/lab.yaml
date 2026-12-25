@@ -95,6 +95,6 @@ solution:
       drops() { nstat -asz TcpExtListenDrops | awk '$1 == "TcpExtListenDrops" {print $2}'; }
       for i in $(seq 1 8); do
         a=$(drops); sleep 5; b=$(drops)
-        [ "$b" = "$a" ] && exit 0
+        [ -n "$a" ] && [ "$b" = "$a" ] && exit 0
       done
       fail

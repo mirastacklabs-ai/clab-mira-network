@@ -47,9 +47,9 @@ arrives in bursts, and more than a queue of 8 can hold) and the listener of t2-q
 
 ### t2-slow
 
-The check sends its own burst of 64 connections (`m3-probe`) and counts those with no `ok` within 900 ms, while
-`m3-load` runs and finishes bursts. Threshold `< 10`. Broken (6 runs): 61 to 62. Fixed (6 runs): 0. Only the backlog
-raised: 54. Only `somaxconn` raised: 61. A stopped load gives `NA`.
+The check waits for a load burst to finish (at most 3 s), then sends its own burst of 64 connections (`m3-probe`) and
+counts those with no `ok` within 900 ms. Threshold `< 10`. Broken (11 runs): 61 to 63. Fixed (11 runs): 0. Only the
+backlog raised: 54. Only `somaxconn` raised: 61. A stopped load gives `NA`.
 
 To print one measurement of a started lab:
 
