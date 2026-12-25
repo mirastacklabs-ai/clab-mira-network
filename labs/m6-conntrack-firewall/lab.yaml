@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: Apache-2.0
+id: m6-conntrack-firewall
+module: M6
+title: Conntrack and nftables
+summary: A stateful firewall lets one direction through and keeps a table that fills up. Find both causes.
+topology: m6-conntrack-firewall.clab.yml
+telemetry: false
+ready:
+  timeout: 120s
+  probes:
+    - node: sv
+      cmd: 'test -f /run/mira/ready && ss -ltn | grep -q ":8080 " && ss -ltn | grep -q ":2222 " && ss -lun | grep -q ":5140 "'
+    - node: cl
+      cmd: 'test -f /run/mira/ready && a=$(cat /run/m6/leak) && sleep 1 && b=$(cat /run/m6/leak) && [ "${b#sent=}" -gt "${a#sent=}" ]'
+    - node: fw
+      cmd: 'test -f /run/mira/ready && [ "$(conntrack -C)" -ge 900 ] && nft list counter inet filter budget | grep -q "packets [1-9]"'
+tasks:
+  - id: t1
+    title: Let the replies back
+  - id: t2
+    title: Stop the table filling
+checks:
+  - id: t1-web
+    task: t1
+    desc: cl gets the web page of sv through the firewall
+    node: cl
+    cmd: sh /opt/lab/check-web.sh
+    expect:
+      number: {regex: '^web_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "Run `tcpdump -ni any port 8080` on fw while you curl from cl: which packets arrive and which leave? Then see which rule counters rise in `nft list ruleset`."
+      - "A stateful rule has two directions. Which interface does the reply arrive on? If new connections are dropped even with the rule right, watch the budget counter: that is task 2."
+  - id: t1-admin
+    task: t1
+    desc: the admin port on sv stays blocked while the web port answers
+    node: cl
+    cmd: sh /opt/lab/check-admin.sh
+    expect:
+      number: {regex: '^admin_blocked=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "`nc -v -z -w 2 10.0.2.1 2222` should time out, while port 8080 connects."
+      - "A firewall that drops by default only needs rules for what you want. Keep the port 2222 traffic without one."
+  - id: t1-policy
+    task: t1
+    desc: the forward chain still drops by default and keeps its connection budget
+    node: fw
+    cmd: sh /opt/lab/check-policy.sh
+    expect:
+      number: {regex: '^policy_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "Read `nft -a list chain inet filter forward`: the policy, the first rule, and what each accept rule matches."
+      - "Change only the rule that is wrong, by its handle (`nft replace rule ... handle N ...`)."
+  - id: t2-headroom
+    task: t2
+    desc: the conntrack table uses at most half of the firewall's budget while telemetry flows
+    node: fw
+    cmd: sh /opt/lab/check-headroom.sh
+    expect:
+      number: {regex: '^ct_count=([0-9]+)', op: "<=", value: 512}
+    hints:
+      - "`conntrack -C` counts the entries; `conntrack -L -p udp | head` shows them. How long will each one live?"
+      - "New flows per second times lifetime gives the table size. A changed timeout does not touch entries that already exist."
+  - id: t2-steady
+    task: t2
+    desc: the table stops growing while telemetry flows
+    node: fw
+    cmd: sh /opt/lab/check-steady.sh
+    expect:
+      number: {regex: '^ct_growth_6s=(-?[0-9]+)', op: "<", value: 40}
+    hints:
+      - "`watch -n1 conntrack -C` on fw, and compare it with the telemetry counter in `nft list counters`. `NA` means no telemetry got through."
+      - "Look at `sysctl -a 2>/dev/null | grep nf_conntrack_udp`. Entries of the old timeout must be deleted, and a new steady size takes one timeout to settle."
+  - id: t2-cause
+    task: t2
+    desc: the old timeout is written down and the live one is short
+    node: fw
+    cmd: sh /opt/lab/check-cause.sh
+    expect:
+      number: {regex: '^cause_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "Read the remaining seconds (third column) of a UDP entry in `conntrack -L -p udp`."
+      - "Save the value the sysctl had as `udp_timeout_was=...` in /root/results/m6-ct.txt on fw, then lower the sysctl (60 at most; the other checks of this task tell you how far)."
+solution:
+  - task: t1
+    node: fw
+    cmd: |-
+      h=$(nft -j list chain inet filter forward | jq -r '[.nftables[] | .rule? // empty | select(.expr | tostring | test("established")) | .handle][0]')
+      nft replace rule inet filter forward handle "$h" ct state established,related counter name established accept || { nft -a list ruleset; exit 1; }
+      conntrack -D -p udp >/dev/null 2>&1
+      true
+  - task: t1
+    node: cl
+    timeout: 60s
+    cmd: |-
+      for i in $(seq 1 15); do curl -fsS --max-time 2 http://10.0.2.1:8080/ >/dev/null 2>&1 && break; sleep 1; done
+      curl -fsS --max-time 2 http://10.0.2.1:8080/ || { ip route; ip neigh; exit 1; }
+  - task: t2
+    node: fw
+    timeout: 90s
+    cmd: |-
+      mkdir -p /root/results
+      echo udp_timeout_was=3600 > /root/results/m6-ct.txt
+      sysctl -qw net.netfilter.nf_conntrack_udp_timeout=10 net.netfilter.nf_conntrack_udp_timeout_stream=10
+      conntrack -D -p udp >/dev/null 2>&1
+      ok=
+      for i in $(seq 1 8); do
+        conntrack -L >/dev/null 2>&1; a=$(conntrack -C)
+        sleep 6
+        conntrack -L >/dev/null 2>&1; b=$(conntrack -C)
+        if [ "$i" -gt 2 ] && [ "$b" -le 512 ] && [ $((b - a)) -lt 40 ]; then ok=1; break; fi
+      done
+      [ -n "$ok" ] || { echo "count=$(conntrack -C) before=$a"; nft list ruleset; nft list counters; exit 1; }
