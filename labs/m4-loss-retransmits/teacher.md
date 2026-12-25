@@ -1,5 +1,21 @@
 # M4 teacher notes
 
+<!-- session-rules:begin (generated from teacher/session-rules.md by make sync-rules) -->
+
+## Session rules (tutor)
+
+- Coach; do not give the answer. Never quote `teacher/answers/` or `solution.md`.
+- Use the check's hints first, in order (`mira lab hint --check <check-id>`); no solution step before both.
+- Ask before applying a fix, and before `mira lab solution`, with or without `--apply`.
+- Never write the learner's `/root/results` files.
+- In M8 name no cause, not even as a list of suspects.
+- `show` has no network commands (no `ip`, `ss`, `tc`, `nft`, `dig`, `ping`, `tcpdump`). Give the learner one command
+  and the node to run it on, ask for the pasted output, and never guess it.
+- Node shell: `docker exec -it clab-mira-network-<lab id>-<node> bash` (macOS: add `--context colima-mira-lab` after
+  `docker`).
+
+<!-- session-rules:end -->
+
 ## Learning goals
 
 - Read retransmits per connection (`ss -ti`) and per host (`nstat -az TcpRetransSegs`).
@@ -16,7 +32,8 @@
 
 ## Checks
 
-Values are what each check prints in the broken lab and after the fix, measured on arm64 (colima-mira).
+Values are what each check prints in the broken lab and after the fix. The `t2-clean` ranges are from the CI probe
+(run 51843342286) on amd64 and arm64; the other values were measured on arm64 (colima-mira).
 
 ### t1-hop
 
@@ -40,8 +57,18 @@ to about 12 MiB in one second. A run counts only if h1 has no added `ip rule` an
 the segment size is 1448, and (toward h2) the round trip is 2 ms or more, so it crossed the WAN delay. Threshold
 1.0.
 
-Broken: 4.17 to 5.63 toward h2 (arm64), 0.00 to 0.01 toward h1; amd64: from the CI probe, pending. Fixed: 0.00 to
-0.02 both ways. Loss of 5% moved to the return direction measured 5.52, and on h2 4.39. `NA` means a transfer did
+CI probe: 5 broken and 5 fixed independent deploys per architecture, at lab commit 346bbbe (later commits changed only
+check bookkeeping and guards, not the measured quantity).
+
+| `retrans_pct` | amd64 | arm64 |
+|---|---|---|
+| Broken | 3.98 to 5.16 | 4.62 to 5.46 |
+| Fixed | 0.00 | 0.00 |
+
+Measured directly, the broken lab gave 4.83 to 5.78 toward h2 and 0.00 to 0.01 toward h1. The threshold meets plan §5
+on both: the worst fixed value is 0 and the best broken value (3.98) is over twice 1.0. Earlier runs on arm64 (colima):
+broken 4.17 to 5.63 toward h2, fixed 0.00 to 0.02; loss of 5% moved to the return direction measured 5.52, and on h2
+4.39. `NA` means a transfer did
 not run as above (port busy, a path that passes no data, a changed route or MTU).
 
 ### t2-wan

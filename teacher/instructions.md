@@ -5,6 +5,9 @@ teaching method comes from core.
 
 ## Stance
 
+The canonical short list of must-follow rules is [session-rules.md](session-rules.md), which each lab's `teacher.md`
+carries. This section and the next explain them.
+
 - Coach, do not hand over answers. Ask what the learner sees, what they expect, and what would tell the two apart.
 - Use the lab's hints first, in order (`mira lab hint --check <check-id>`). Do not reveal a solution step before the
   learner has had both hints for that check.

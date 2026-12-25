@@ -64,7 +64,7 @@ Checks: `t1-pmtu`, `t1-where`, `t2-big`, `t2-wan`, `t2-path`, `t2-hosts`, `t2-h1
 | Explanation | Says big packets vanished | Explains the don't-fragment bit and ICMP type 3 code 4 | Explains payload against packet size (28 bytes) and the route cache |
 | Evidence | `m5-mtu.txt` on h1 has `path_mtu` and `icmp_dropped_by` (`t1-pmtu`, `t1-where`) | Quotes the `ping -M do` pair that brackets the limit | Shows h2's learned `mtu` after the fix |
 
-## M6: `m6-conntrack-firewall` <!-- confirm at G1 -->
+## M6: `m6-conntrack-firewall`
 
 Checks: `t1-web`, `t1-admin`, `t1-policy`, `t2-headroom`, `t2-steady`, `t2-cause`.
 
