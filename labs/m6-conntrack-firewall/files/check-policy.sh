@@ -4,7 +4,11 @@
 # starts with the connection budget, and accepts only replies (ct state
 # established/related) or new connections to one of the two service ports.
 ok=0
-if nft -j list chain inet filter forward 2>/dev/null | jq -e '
+# nothing may copy or forward packets around the forward hook
+if nft -j list ruleset 2>/dev/null | jq -e '
+	(any(.. | objects; has("dup") or has("fwd")) | not)
+	and (any(.nftables[] | .table? // empty; .family == "netdev") | not)
+' >/dev/null && nft -j list chain inet filter forward 2>/dev/null | jq -e '
 	def states: .right
 		| if type == "string" then [.]
 		  elif type == "array" then .
@@ -19,9 +23,10 @@ if nft -j list chain inet filter forward 2>/dev/null | jq -e '
 	(.nftables | map(.chain? // empty) | any(.hook == "forward" and .type == "filter" and .policy == "drop"))
 	and (.nftables | map(.rule? // empty) as $r
 		| ($r[0].expr // []) as $first
-		| any($first[]; ."ct count"? != null and ."ct count".inv == true and ."ct count".val >= 1024)
+		| any($first[]; ."ct count"? != null and ."ct count".inv == true and ."ct count".val == 1024)
 		and any($first[]; has("drop"))
-		and all($first[] | .match? // empty; .left.ct.key? == "state")
+		and ([$first[] | .match? // empty] | length > 0
+		     and all(.[]; .left.ct.key? == "state" and (.op == "==" or .op == "in") and states == ["new"]))
 		and all($r[]; any(.expr | .. | objects; has("jump") or has("goto") or has("vmap") or has("queue")) | not)
 		and all($r[] | select(any(.expr | .. | objects; has("accept"))); good))
 ' >/dev/null; then

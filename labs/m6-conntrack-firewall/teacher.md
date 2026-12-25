@@ -33,14 +33,14 @@ Measured: `admin_blocked=0` broken (nothing gets through), `admin_blocked=1` fix
 
 ### t1-policy
 
-Needs a forward hook with `policy drop`, the budget rule first with `over 1024` or more, no jump, goto, vmap or queue,
+Needs a forward hook with `policy drop`, the budget rule first (`ct state new`, `over 1024` exactly), no jump, goto, vmap or queue,
 and only two kinds of accept rule: `ct state` within `established,related`, or `ct state new` with a destination port
 of 8080 or 5140.
 
 Measured: `policy_ok=1` in the broken lab (the fault leaves the policy and the budget alone) and after the fix,
 `0` with a flushed ruleset, `policy accept`, an unconditional accept, `iif "eth2" accept`, no budget rule,
 `tcp dport 32768-60999 accept`, `tcp dport != 2222 accept`, `ct state new,established,related accept` or
-`ct state != invalid accept`.
+`ct state != invalid accept`. It is also `0` when the ruleset has a `dup` or `fwd` statement or a `netdev` table.
 
 ### t2-headroom
 
