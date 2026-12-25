@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Serial TCP server: accept, reply "ok", 5 ms of work, close.
+// Serial TCP server: accept, reply "ok", 3 ms of work, close.
 #include <arpa/inet.h>
 #include <errno.h>
 #include <poll.h>
@@ -14,7 +14,7 @@
 #define COUNT "/run/m3/accepted"
 #define ADDR "10.0.3.2"
 #define PORT 8080
-#define WORK_NS 5000000L
+#define WORK_NS 3000000L
 
 static long long now_ms(void)
 {
@@ -51,7 +51,7 @@ static void publish(long total)
 int main(void)
 {
 	struct sockaddr_in sa = { .sin_family = AF_INET, .sin_port = htons(PORT) };
-	struct timespec work = { 0, WORK_NS };
+	struct timespec work = { 0, WORK_NS }, backoff = { 0, 10000000L };
 	int backlog = read_backlog(), one = 1, ls;
 	long total = 0;
 	long long last = 0;
@@ -82,6 +82,9 @@ int main(void)
 			nanosleep(&work, NULL);
 			close(c);
 			total++;
+		} else if (errno != EAGAIN && errno != ECONNABORTED) {
+			perror("m3-srv: accept");
+			nanosleep(&backoff, NULL);
 		}
 		if (now_ms() - last >= 100) {
 			publish(total);

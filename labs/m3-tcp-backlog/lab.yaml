@@ -52,7 +52,7 @@ checks:
       - "The burst must fit in the queue. Check that the server was restarted after the change."
   - id: t2-slow
     task: t2
-    desc: the client's connections are answered quickly
+    desc: a fresh burst of connections is answered quickly
     node: cl
     cmd: sh /opt/lab/check-slow.sh
     expect:
@@ -75,8 +75,9 @@ solution:
       printf 'listen_drops=%s\nqueue_limit=1\n' "$n" > /root/results/m3-diag.txt
   - task: t2
     node: sv
-    timeout: 60s
+    timeout: 90s
     cmd: |-
+      . /opt/lab/listener.sh
       fail() {
         ss -ltn; nstat -asz | grep -i listen; tail -n 5 /var/log/m3-srv.log
         cat /run/m3/accepted
@@ -86,11 +87,11 @@ solution:
       printf 'backlog=1024\n' > /etc/m3/srv.conf
       m3-ctl restart || fail
       for i in $(seq 1 30); do
-        q=$(ss -ltnH 'sport = :8080' | awk '{print $3}')
-        [ "${q:-0}" -ge 128 ] && break
+        q=$(srv_queue)
+        [ "$q" != NA ] && [ "$q" -ge 128 ] && break
         sleep 1
       done
-      [ "${q:-0}" -ge 128 ] || fail
+      [ "$q" != NA ] && [ "$q" -ge 128 ] || fail
       drops() { nstat -asz TcpExtListenDrops | awk '$1 == "TcpExtListenDrops" {print $2}'; }
       for i in $(seq 1 8); do
         a=$(drops); sleep 5; b=$(drops)

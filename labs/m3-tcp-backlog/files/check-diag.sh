@@ -24,7 +24,7 @@ live=$(counter TcpExtListenDrops)
 case "$drops" in
 '' | *[!0-9]*) echo "listen_drops missing or not a number" >&2 ;;
 *)
-	if [ "$o2" -le "$o1" ]; then
+	if [ -z "$o1" ] || [ -z "$o2" ] || [ -z "$live" ] || [ "$o2" -le "$o1" ]; then
 		echo "no new connections in 2 s: is the client load running?" >&2
 	elif [ "$drops" -gt 0 ] && [ "$drops" -le "$live" ] && [ "$limit" = 1 ]; then
 		ok=1

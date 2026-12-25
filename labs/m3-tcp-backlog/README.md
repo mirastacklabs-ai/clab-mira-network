@@ -14,7 +14,7 @@ cl eth1 10.0.3.1/24 ── eth1 10.0.3.2/24 sv
 ```
 
 `m3-load` on cl opens 64 connections at once, every second. `m3-srv` on sv listens on `10.0.3.2:8080`, and for each
-connection sends `ok`, works for about 5 ms and closes, one connection at a time. `eth0` on each node is the
+connection sends `ok`, works for about 3 ms and closes, one connection at a time. `eth0` on each node is the
 management interface; leave it alone.
 
 | Where | What |
@@ -47,8 +47,8 @@ tail -f /run/m3/load.log     # on cl
 
 ## Task 1: Find the drops
 
-On sv, find the counter that shows the lost connections, and the limit of the listener's queue. Save both in
-`/root/results/m3-diag.txt` on sv:
+On sv, find the counter that shows the lost connections, and the limit of the listener's queue as it is now,
+before you change anything. Save both in `/root/results/m3-diag.txt` on sv:
 
 ```text
 listen_drops=<n>
@@ -66,5 +66,5 @@ Check your work with `mira lab check`; `mira lab hint --check <check-id>` helps 
 
 | Real | Modelled or limited |
 |---|---|
-| The kernel accept queue, SYN-ACK retransmits, `ListenOverflows` and `ListenDrops`, `somaxconn` | A serial server with a fixed 5 ms of work |
+| The kernel accept queue, SYN-ACK retransmits, `ListenOverflows` and `ListenDrops`, `somaxconn` | A serial server with a fixed 3 ms of work |
 | The 1 s client stall from a retransmit | The burst is synthetic and the "wire" is a veth pair |
