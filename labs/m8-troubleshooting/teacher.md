@@ -72,7 +72,7 @@ The monitor keeps the ring in memory and rewrites the file every second, so edit
 Per-sample out-of-order counts (`/run/m8/slo.ofo`): broken (name and MTU fixed, loss on), 64 of 65 samples 17 to 93 and one 0; fixed, 296 of 300
 samples 0, three 1 and one 5.
 
-Good share: broken `0.0` to `7.9` (all samples bad while the MTU is blocked; loss alone leaves about 1 good sample in
+Good share: broken `0.0` to `1.3` (all samples bad while the MTU is blocked; loss alone leaves about 1 good sample in
 65); fixed, `100.0` over a full window.
 
 ### t4-report
