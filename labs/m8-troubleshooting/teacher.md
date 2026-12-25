@@ -40,7 +40,8 @@ on a router.
 
 ### t3-wan
 
-r2's eth1 keeps MTU 1400, forwards c1-bound traffic (also under policy routing), and r2 has no route with an `mtu`.
+r2's eth1 keeps MTU 1400 and forwards c1-bound traffic, r2 has only the three default `ip rule` entries, and no route with an
+`mtu`.
 `wan_mtu=1400`; `1500` after raising it; `NA` for a detour or a route MTU.
 
 ### t3-wan-r1
@@ -55,7 +56,7 @@ error out again: `edge_ok=0`. With `icmp code frag-needed accept` or MSS clampin
 ### t3-hosts
 
 web1 keeps MTU 1500, `tcp_mtu_probing` and `ip_no_pmtu_disc` 0, no route with `mtu`, `window` or `advmss`, the route
-to c1 through r2, and no nftables rule that rewrites or redirects lab packets. `hosts_ok=1`; `0` with a workaround.
+to c1 through r2, only the default `ip rule` entries, and no nftables rule that rewrites or redirects lab packets. `hosts_ok=1`; `0` with a workaround.
 
 ### t3-c1
 

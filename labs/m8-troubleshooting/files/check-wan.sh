@@ -22,4 +22,10 @@ if ip -4 route show table all | grep -v '^ *cache' | grep -qw mtu; then
 	echo "a route sets an mtu" >&2
 	v=NA
 fi
+# only the three default rules: a policy rule can send some packets another way
+rules=$(ip -4 rule show)
+if [ "$(echo "$rules" | awk '{ print $1 }' | tr '\n' ' ')" != "0: 32766: 32767: " ]; then
+	echo "policy rules: $rules" >&2
+	v=NA
+fi
 printf 'wan_mtu=%s' "$v"

@@ -39,4 +39,7 @@ fi
 rules=$(nft list ruleset 2>/dev/null) || bad "cannot read the ruleset"
 # Docker's own rules (for 127.0.0.11) are always there
 echo "$rules" | grep -qE 'maxseg|frag-off|10\.0\.' && bad "a local nft rule rewrites or redirects lab packets"
+# only the three default rules: a policy rule can send some packets another way
+policy=$(ip -4 rule show)
+[ "$(echo "$policy" | awk '{ print $1 }' | tr '\n' ' ')" = "0: 32766: 32767: " ] || bad "policy rules: $policy"
 printf '%s=%s' "$key" "$ok"
