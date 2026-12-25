@@ -16,8 +16,8 @@ You learn to:
 
 1. Install `mira` v0.3.0 or later from the
    [mira-lab-core releases](https://github.com/mirastacklabs-ai/mira-lab-core/releases).
-2. On macOS, start the lab VM (a Colima profile named `mira`) as described in the mira-lab-core README, and select
-   it with `export MIRA_DOCKER_CONTEXT=colima-mira`. On Linux, a Docker engine is enough.
+2. On macOS, run `mira vm up`: it creates core's Colima lab VM (`mira-lab`) and `mira` uses it from then on (see the
+   mira-lab-core README). On Linux, a Docker engine is enough.
 3. Add the course and start the first lab:
 
 ```sh
@@ -48,6 +48,13 @@ mira lab check
 | Loss and delay made with `tc netem` | Real WAN conditions |
 
 Every lab node is a container. Containers share the lab VM's kernel; each node has its own network namespace.
+
+## Documentation
+
+- [Learner guide](docs/guide/README.md)
+- [Getting started](docs/guide/getting-started.md)
+- [AI tutor](docs/guide/ai-tutor.md)
+- [Troubleshooting](docs/guide/troubleshooting.md)
 
 ## License
 

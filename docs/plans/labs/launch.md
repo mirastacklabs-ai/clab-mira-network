@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Owns | `/Users/aarvee/mira-network-launch/` (new local git repo, no remote) |
-| Model to copy (read-only) | `/Users/aarvee/mira-rdma-launch/` (`CLAUDE.md`, `plans/README.md`, `plans/TEMPLATE.md`, `plans/m2-*.md`, `posts/m2.md`, `social-playbook.md`) |
+| Model to copy (read-only) | `/Users/aarvee/mira-rdma-launch/`: **`plans/TEAM.md` and `plans/COURSE-VIDEOS.md` (the four-course method; where they differ from the rest, they win)**, `CLAUDE.md`, `plans/README.md`, `plans/TEMPLATE.md`, `plans/compute/` (compute's plans: same shape for network), `posts/m9.md` |
 | Needs the VM | no (rehearsals happen in the recording step, not here) |
 
 ## Rules
@@ -22,7 +22,7 @@
 - `plans/README.md`: the rdma runbook adapted (same lock, tools by path to `~/mira-rdma-launch/video-kit`, tutor =
   opencode on `mira mcp` with the released `mira` v0.3.0+ and `mira course add network`, lab VM context
   `colima-mira`, record only when `docker --context colima-mira ps` shows no lab containers).
-- `plans/m1-*.md` … `plans/m8-*.md` from `TEMPLATE.md`, one per lab, from the lab's `README.md`, `solution.md`,
+- `plans/net1-*.md` … `plans/net8-*.md` (work folders and lock owners `net1..net8`, `MIRA_LOCK_PRIO=30`) from `TEMPLATE.md`, one per lab, from the lab's `README.md`, `solution.md`,
   `teacher.md` on `w0-w4` (`/Users/aarvee/repos/github/public/clab-mira-network`, read-only) and its brief: learner
   script per task with the real node names (`mira lab shell <node>` / container `clab-mira-network-<lab>-<node>`),
   a wrong guess per task, panel moments, narration draft, honesty section, three shorts, YouTube package, LinkedIn.

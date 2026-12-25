@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: Apache-2.0
+id: m2-dns
+module: M2
+title: DNS resolution path
+summary: Names do not resolve, or resolve to the wrong place. Follow a lookup layer by layer and fix each one.
+topology: m2-dns.clab.yml
+telemetry: false
+ready:
+  timeout: 120s
+  probes:
+    - node: dns1
+      cmd: "test -f /run/mira/ready && ! ss -lun | grep -q ':53 '"
+    - node: web1
+      cmd: 'test -f /run/mira/ready && curl -fsS --max-time 2 http://10.0.80.80:8080/ | grep -q "^m2-web ok" && curl -fsS --max-time 2 http://10.0.80.81:8080/ | grep -q "^m2-web ok"'
+    - node: c1
+      cmd: >-
+        test -f /run/mira/ready && grep -q "^nameserver 10\.0\.53\.35$" /etc/resolv.conf &&
+        grep -Eq "^hosts:[[:space:]]+files$" /etc/nsswitch.conf &&
+        grep -Eq "^10\.0\.80\.99[[:space:]]+web\.lab\.internal" /etc/hosts
+tasks:
+  - id: t1
+    title: Bring the resolver back
+  - id: t2
+    title: Fix the client path
+  - id: t3
+    title: Fix the stale name
+checks:
+  - id: t1-resolver
+    task: t1
+    desc: the server at 10.0.53.53 answers for api.lab.internal
+    node: c1
+    cmd: sh /opt/lab/check-resolver.sh
+    expect:
+      number: {regex: '^resolver_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "Ask the server directly from c1: `dig @10.0.53.53 api.lab.internal`. Then, on dns1, is anything listening on port 53 (`ss -lunp`)?"
+      - "Read /var/log/dnsmasq.log on dns1, or start dnsmasq in the foreground: `dnsmasq -d -C /etc/dnsmasq.d/lab.conf`. It names the line it refuses."
+  - id: t1-conf
+    task: t1
+    desc: dnsmasq runs from /etc/dnsmasq.d/lab.conf and listens on 10.0.53.53
+    node: dns1
+    cmd: sh /opt/lab/check-conf.sh
+    expect:
+      number: {regex: '^conf_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "`dnsmasq --test -C /etc/dnsmasq.d/lab.conf` checks the syntax without starting anything."
+      - "After the file passes the test, the daemon still has to be started with that file. Then look at `ss -lunp` for the address it holds."
+  - id: t2-dnsname
+    task: t2
+    desc: an application on c1 resolves a name that only DNS knows
+    node: c1
+    cmd: sh /opt/lab/check-dnsname.sh
+    expect:
+      number: {regex: '^api_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "Compare `dig api.lab.internal` with `getent hosts api.lab.internal`. Which of the two do applications use?"
+      - "`getent` follows the `hosts:` line of /etc/nsswitch.conf, and the DNS source reads /etc/resolv.conf. Check what each of those two files says."
+  - id: t2-layers
+    task: t2
+    desc: the fixed nameserver and hosts sources are written down
+    node: c1
+    cmd: sh /opt/lab/check-layers.sh
+    expect:
+      number: {regex: '^layers_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "The file is /root/results/m2-dns.txt on c1, with the lines `nameserver=...` and `nsswitch_hosts=...`."
+      - "Both values must be what the live files say now: the first `nameserver` of resolv.conf and the sources after `hosts:`, in order."
+  - id: t3-web
+    task: t3
+    desc: web.lab.internal leads to the web server
+    node: c1
+    cmd: sh /opt/lab/check-web.sh
+    expect:
+      number: {regex: '^web_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "Ask `getent hosts web.lab.internal` and `dig web.lab.internal`. Do they give the same address?"
+      - "`getent` can answer before DNS is ever asked. Which source on the `hosts:` line comes first, and which file does it read?"
+solution:
+  - task: t1
+    node: dns1
+    timeout: 60s
+    cmd: |-
+      conf=/etc/dnsmasq.d/lab.conf
+      sed -i 's/^adress=/address=/' "$conf"
+      dnsmasq --test -C "$conf" 2>&1 || { cat "$conf"; exit 1; }
+      up() { [ "$(sh /opt/lab/check-conf.sh 2>/dev/null)" = conf_ok=1 ]; }
+      if ! up; then
+        pkill -x dnsmasq || true
+        for i in $(seq 1 10); do pidof dnsmasq >/dev/null || break; sleep 1; done
+        setsid -f dnsmasq -C "$conf" </dev/null >>/var/log/dnsmasq.log 2>&1
+      fi
+      for i in $(seq 1 30); do up && break; sleep 1; done
+      up || { tail -n 20 /var/log/dnsmasq.log; ss -lunp; exit 1; }
+  - task: t2
+    node: c1
+    timeout: 60s
+    cmd: |-
+      printf 'nameserver 10.0.53.53\noptions timeout:1 attempts:1\n' > /etc/resolv.conf
+      sed -i 's/^hosts:.*/hosts:          files dns/' /etc/nsswitch.conf
+      printf 'nameserver=10.0.53.53\nnsswitch_hosts=files dns\n' > /root/results/m2-dns.txt
+      for i in $(seq 1 30); do [ "$(getent hosts api.lab.internal | awk '{print $1}')" = 10.0.80.81 ] && exit 0; sleep 1; done
+      cat /etc/resolv.conf /etc/nsswitch.conf /etc/hosts; dig api.lab.internal; exit 1
+  - task: t3
+    node: c1
+    timeout: 60s
+    cmd: |-
+      # /etc/hosts is a bind mount: sed -i cannot rename over it
+      sed '/[[:space:]]web\.lab\.internal\([[:space:]]\|$\)/d' /etc/hosts > /tmp/hosts.new && cat /tmp/hosts.new > /etc/hosts
+      for i in $(seq 1 30); do curl -fsS --max-time 3 http://web.lab.internal:8080/ 2>/dev/null | grep -q '^m2-web ok' && exit 0; sleep 1; done
+      cat /etc/resolv.conf /etc/nsswitch.conf /etc/hosts; dig web.lab.internal; getent hosts web.lab.internal; exit 1
