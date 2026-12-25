@@ -1,8 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# t2-loss: ofo = segments that reached c1 out of order during 3 downloads of blob.bin. The check
-# asks for a small MSS, so that a path MTU fault does not stop its transfers.
-# NA when a transfer does not complete over eth1.
+# Counts segments that arrive out of order on c1 during three downloads.
 ofo() {
 	awk '$1 == "TcpExt:" { if (!c) { for (i = 2; i <= NF; i++) if ($i == "TCPOFOQueue") c = i } else print $c }' /proc/net/netstat
 }
@@ -14,7 +12,7 @@ case "$(ip -o route get 10.0.2.10 2>/dev/null)" in
 	rx0=$(cat /sys/class/net/eth1/statistics/rx_bytes)
 	ok=1
 	for i in 1 2 3; do
-		printf 'GET /blob.bin HTTP/1.0\r\n\r\n' | timeout 4 socat -t4 - TCP4:10.0.2.10:8080,mss=1300 >"$tmp" 2>/dev/null
+		printf 'GET /blob.bin HTTP/1.0\r\n\r\n' | timeout 4 socat -t4 - TCP4:10.0.2.10:8080,mss=1300,rcvbuf=212992 >"$tmp" 2>/dev/null
 		[ "$(wc -c <"$tmp")" -ge 262144 ] || {
 			echo "transfer $i got $(wc -c <"$tmp") bytes" >&2
 			ok=0

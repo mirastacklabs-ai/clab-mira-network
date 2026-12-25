@@ -1,7 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# t1-dns: slow_lookups = how many of 10 lookups in a row took 1 s or more. NA when they are
-# all fast for the wrong reason: a hosts entry, another nameserver, no dns source.
+# Times repeated lookups of the api name on c1.
 n=0
 i=0
 while [ "$i" -lt 10 ]; do

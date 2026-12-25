@@ -28,9 +28,10 @@ when rotation starts it at the dead server: it then takes 1 or 2 s.
 ### t2-loss
 
 Three downloads of `blob.bin` with a small MSS, so the MTU fault does not stall them, and the growth of
-`TcpExtTCPOFOQueue` on c1. `NA` when a transfer is incomplete or did not arrive on eth1 through r1. Threshold: under
-10. Broken (loss on): 90 to 236 over 20 runs. Fixed: 0 to 2 over 9 runs. Loss made another way (an `nft` drop on a
-router) still fails: measured 121.
+`TcpExtTCPOFOQueue` on c1. `NA` when a transfer is incomplete or did not arrive on eth1 through r1. The counter is
+c1's, so the monitor's transfers during the check are part of the measurement. Threshold: under
+20. Broken (loss on): 90 to 236 over 20 runs. Fixed: 0 to 2 over 9 runs. Loss made another way (an `nft` drop on a
+router) still fails: measured 121 with a drop on r1's forward chain.
 
 ### t3-big
 
@@ -44,28 +45,34 @@ r2's eth1 keeps MTU 1400 and forwards c1-bound traffic, r2 has only the three de
 `mtu`.
 `wan_mtu=1400`; `1500` after raising it; `NA` for a detour or a route MTU.
 
+No nft `fwd` or `dup` statement and no `tc filter` on a lab link either.
+
 ### t3-wan-r1
 
 The same on r1's eth2 toward web1.
 
 ### t3-edge
 
-From web1, a UDP packet to a closed port of r2 must get no answer. Deleting or flushing r2's table lets every ICMP
-error out again: `edge_ok=0`. With `icmp code frag-needed accept` or MSS clamping it stays `edge_ok=1`.
+From c1, a UDP packet to a closed port of r2 and one to an unused address behind r2 must get no ICMP error back.
+Deleting or flushing r2's table lets them out: `edge_ok=0`. With `icmp code frag-needed accept` or MSS clamping it
+stays `edge_ok=1`.
 
 ### t3-hosts
 
 web1 keeps MTU 1500, `tcp_mtu_probing` and `ip_no_pmtu_disc` 0, no route with `mtu`, `window` or `advmss`, the route
-to c1 through r2, only the default `ip rule` entries, and no nftables rule that rewrites or redirects lab packets. `hosts_ok=1`; `0` with a workaround.
+to c1 through r2, only the default `ip rule` entries, and the nftables rules as at the start and no legacy iptables table. `hosts_ok=1`; `0` with a workaround.
 
 ### t3-c1
 
-The same on c1, whose route keeps `advmss 1460` as set at start.
+The same on c1, whose route keeps `advmss 1460` as set at start, and whose `tcp_rmem`, `tcp_window_scaling` and
+`tcp_moderate_rcvbuf` keep their start values. A small window hides loss: with
+`tcp_rmem` at 4096 and the loss still on, 26 of 55 monitor samples passed (none at the start value).
 
 ### t4-slo
 
 Share of good samples among the last 300, one a second; at least 90. `NA` unless the monitor runs, its heartbeat is
-under 5 s old, it is at least 300 s old, and its 300-line ring gives the same share. A sample is good when the name
+under 5 s old, it is at least 300 s old, its 300-line ring gives the same share, and a sample taken by the check is
+good too (one retry). A sample is good when the name
 resolves in under 1 s, the file arrives over eth1 through r1 within 3 s, and at most 8 segments arrived out of order.
 The monitor keeps the ring in memory and rewrites the file every second, so editing the file does not help.
 
@@ -75,10 +82,14 @@ samples 0, three 1 and one 5.
 Good share: broken `0.0` to `1.3` (all samples bad while the MTU is blocked; loss alone leaves about 1 good sample in
 65); fixed, `100.0` over a full window.
 
+Margin (plan section 5), as bad samples of 300 with a limit of 30: fixed, 0; broken, about half (estimated from the lookup timings) with only the name
+fault left (every other lookup slow) and about 295 with only loss left. The per-sample limit of 8 rests on arm64
+values; amd64 per-sample values: pending (CI probe).
+
 ### t4-report
 
 `/root/results/m8-incident.txt` on c1 has `cause_1`..`cause_3` that mention `resolv` or `nameserver`, `loss` or
-`netem`, and `mtu` or `icmp`, and non-empty `fix_1`..`fix_3`; the monitor runs; at least 45 of its last 60 samples
+`netem`, and `mtu` or `icmp`, each in a different line, and non-empty `fix_1`..`fix_3`; the monitor runs; at least 45 of its last 60 samples
 are good. A complete file in the broken lab gives `report_ok=0`.
 
 ## Sim pitfalls
@@ -97,6 +108,8 @@ are good. A complete file in the broken lab gives `report_ok=0`.
 
 ## If stuck
 
+- If the monitor is not running, start it on c1 (its window starts empty):
+  `setsid -f sh /opt/lab/m8-slo.sh </dev/null >>/var/log/m8-slo.log 2>&1`.
 - Ask which of the three symptoms the learner can reproduce, and start there.
 - For each, ask which layer it is: a name, a lost packet, or a packet too large.
 - `tail /run/m8/slo.why` names what is still failing: `dns`, `http`, `path` or `ofo`.

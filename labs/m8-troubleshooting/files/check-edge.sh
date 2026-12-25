@@ -1,15 +1,20 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# t3-edge: edge_ok=1 while r2 still keeps its other ICMP errors to itself: a packet to a closed
-# UDP port of r2 gets no answer (no "port unreachable"), though r2 itself answers a ping.
-ok=0
-if ! ping -c1 -W1 10.0.2.254 >/dev/null 2>&1; then
+# Whether r2 sends ICMP unreachable errors to c1.
+ok=1
+ping -c1 -W1 10.0.2.254 >/dev/null 2>&1 || {
 	echo "r2 does not answer" >&2
-else
-	out=$(dig +time=1 +tries=1 -p 9 @10.0.2.254 probe 2>&1)
+	ok=0
+}
+# a closed port of r2 (port unreachable), then an unused address behind r2 (host unreachable)
+for t in "1 10.0.2.254" "5 10.0.2.77"; do
+	out=$(dig +time="${t%% *}" +tries=1 -p 9 @"${t#* }" probe 2>&1)
 	case "$out" in
-	*"timed out"*) ok=1 ;;
-	*) echo "r2 sends port unreachable: $(echo "$out" | grep -i refused | head -n1)" >&2 ;;
+	*"timed out"*) ;;
+	*)
+		echo "an ICMP error came back for ${t#* }: $(echo "$out" | grep -iE 'refused|unreachable' | head -n1)" >&2
+		ok=0
+		;;
 	esac
-fi
+done
 printf 'edge_ok=%s' "$ok"

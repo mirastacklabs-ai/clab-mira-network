@@ -45,7 +45,7 @@ Segments of downloads go missing on the way to c1.
 ## Task 3: Make big downloads work
 
 `/health` answers, `/blob.bin` hangs. The WAN keeps its MTU of 1400 and carries the traffic, neither c1 nor web1
-is changed, and r2 keeps its other ICMP errors to itself.
+is changed. Fix it without removing an existing security control on any node.
 
 ## Task 4: Hold the SLO and report
 

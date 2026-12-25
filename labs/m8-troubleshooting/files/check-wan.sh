@@ -1,11 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# t3-wan / t3-wan-r1: wan_mtu=<MTU of this router's WAN end>, only while the traffic from the
-# other side of the router is still forwarded over that link and no route sets an MTU. NA if not.
-# usage: check-wan.sh r1|r2
+# Verifies a router's end of the provider link.
 case "$1" in
-r1) wan=eth2 lan=eth1 src=10.0.1.1 dst=10.0.2.10 gw=10.255.0.1 ;;
-r2) wan=eth1 lan=eth2 src=10.0.2.10 dst=10.0.1.1 gw=10.255.0.0 ;;
+r1) links="eth1 eth2 eth3" wan=eth2 lan=eth1 src=10.0.1.1 dst=10.0.2.10 gw=10.255.0.1 ;;
+r2) links="eth1 eth2" wan=eth1 lan=eth2 src=10.0.2.10 dst=10.0.1.1 gw=10.255.0.0 ;;
 *) exit 2 ;;
 esac
 v=$(ip -j link show "$wan" | jq -r '.[0].mtu // "NA"')
@@ -28,4 +26,15 @@ if [ "$(echo "$rules" | awk '{ print $1 }' | tr '\n' ' ')" != "0: 32766: 32767: 
 	echo "policy rules: $rules" >&2
 	v=NA
 fi
+# nothing may send packets around the forwarding path
+if nft list ruleset 2>/dev/null | grep -qE '(^|[[:space:]])(fwd|dup) (ip6? )?to '; then
+	echo "an nft rule forwards or copies packets elsewhere" >&2
+	v=NA
+fi
+for i in $links; do
+	if [ -n "$(tc filter show dev "$i" 2>/dev/null; tc filter show dev "$i" ingress 2>/dev/null; tc filter show dev "$i" egress 2>/dev/null)" ]; then
+		echo "a tc filter on $i" >&2
+		v=NA
+	fi
+done
 printf 'wan_mtu=%s' "$v"

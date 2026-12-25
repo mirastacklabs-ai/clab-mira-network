@@ -1,8 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# t3-hosts / t3-c1: <key>=1 when this host still has its original MTU, path MTU settings and
-# lab route, so the network fix, not a host workaround, is in place.
-# usage: check-host.sh c1|web1
+# Compares a host's network settings with their start values.
 case "$1" in
 c1) key=c1_ok peer=10.0.2.10 gw=10.0.1.254 advmss=1460 ;;
 web1) key=hosts_ok peer=10.0.1.1 gw=10.0.2.254 advmss= ;;
@@ -36,9 +34,13 @@ if [ -n "$advmss" ]; then
 	*) bad "the route to $peer lost advmss $advmss" ;;
 	esac
 fi
-rules=$(nft list ruleset 2>/dev/null) || bad "cannot read the ruleset"
-# Docker's own rules (for 127.0.0.11) are always there
-echo "$rules" | grep -qE 'maxseg|frag-off|10\.0\.' && bad "a local nft rule rewrites or redirects lab packets"
+rules=$(nft -s list ruleset 2>/dev/null) || bad "cannot read the ruleset"
+[ "$rules" = "$(cat /run/mira/nft.start)" ] || bad "the nftables rules differ from the start"
+[ "$(cat /proc/net/ip_tables_names 2>/dev/null)" = "$(cat /run/mira/iptables.start)" ] || bad "iptables tables were added"
+if [ "$1" = c1 ]; then
+	tcp=$(sysctl net.ipv4.tcp_rmem net.ipv4.tcp_window_scaling net.ipv4.tcp_moderate_rcvbuf)
+	[ "$tcp" = "$(cat /run/mira/tcp.start)" ] || bad "TCP receive settings changed: $tcp"
+fi
 # only the three default rules: a policy rule can send some packets another way
 policy=$(ip -4 rule show)
 [ "$(echo "$policy" | awk '{ print $1 }' | tr '\n' ' ')" = "0: 32766: 32767: " ] || bad "policy rules: $policy"

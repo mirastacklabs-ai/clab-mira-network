@@ -48,7 +48,7 @@ checks:
     cmd: sh /opt/lab/check-loss.sh
     timeout: 30s
     expect:
-      number: {regex: '^ofo=([0-9]+)', op: "<", value: 10}
+      number: {regex: '^ofo=([0-9]+)', op: "<", value: 20}
     hints:
       - "Which counter on the receiver says that a segment arrived after a missing one? Compare `nstat -az TcpExtTCPOFOQueue` before and after a download."
       - "The receiver can say that segments go missing, not where. Which queue on the path keeps a drop count? Look on each router with `tc -s qdisc`."
@@ -85,14 +85,15 @@ checks:
       - "r1's eth2 has MTU 1400, traffic to web1 leaves through it, and no route on r1 sets an `mtu`. Undo that and fix the problem somewhere else."
   - id: t3-edge
     task: t3
-    desc: r2 still sends no other ICMP errors, such as port unreachable
-    node: web1
+    desc: no existing security control is removed
+    node: c1
     cmd: sh /opt/lab/check-edge.sh
+    timeout: 20s
     expect:
       number: {regex: '^edge_ok=([0-9]+)', op: "==", value: 1}
     hints:
       - "The rule that hurts here was written to hide something. Removing all of it hides nothing any more."
-      - "Let through only the message that path MTU discovery needs (`icmp code frag-needed`), or clamp the MSS and leave the rule alone."
+      - "Which single ICMP message does path MTU discovery depend on? Let that one through and leave the rest of the rule."
   - id: t3-hosts
     task: t3
     desc: the server web1 has no local workaround
@@ -182,7 +183,8 @@ solution:
     cmd: |-
       printf '%s\n' 'cause_1=resolv.conf lists a dead nameserver and rotates to it' 'cause_2=netem packet loss on r2 eth1' 'cause_3=r2 drops the ICMP frag-needed message, so the path MTU of 1400 is never learned' 'fix_1=keep only nameserver 10.0.53.53' 'fix_2=delete the netem qdisc' 'fix_3=accept ICMP frag-needed in the r2 output chain' > /root/results/m8-incident.txt
       ok() { sh /opt/lab/check-slo.sh 2>/dev/null | awk -F= '$2 != "NA" && $2 >= 90 { ok = 1 } END { exit !ok }'; }
-      for i in $(seq 1 112); do ok && break; sleep 5; done
+      end=$(($(date +%s) + 540))
+      while [ "$(date +%s)" -lt "$end" ]; do ok && break; sleep 5; done
       ok && [ "$(sh /opt/lab/check-report.sh)" = report_ok=1 ] && exit 0
       echo "slo: $(cat /run/m8/slo)"
       echo "ring (count sample): $(uniq -c /run/m8/slo.ring | tr -s ' \n' ' ')"

@@ -1,12 +1,16 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# slo_good_pct, only from the running monitor and a full window that agrees with its ring.
-# "check-slo.sh monitor" only tests that the monitor runs and its heartbeat is fresh.
+# Reads the SLO monitor's window and takes a live sample.
 f=/run/m8/slo
 ring=/run/m8/slo.ring
 
 field() {
 	awk -v k="$1" '{ for (i = 1; i <= NF; i++) { split($i, a, "="); if (a[1] == k) print a[2] } }' "$f" 2>/dev/null
+}
+
+# one sample taken now, with a second try so that one host stall does not decide
+live() {
+	sh /opt/lab/m8-slo.sh once || sh /opt/lab/m8-slo.sh once
 }
 
 # the pid named in $f, when it is the monitor and its heartbeat is less than 5 s old
@@ -15,14 +19,20 @@ monitor() {
 	ts=$(field ts)
 	case "$p" in '' | *[!0-9]*) return 1 ;; esac
 	case "$ts" in '' | *[!0-9]*) return 1 ;; esac
-	[ "$(tr '\0' ' ' 2>/dev/null <"/proc/$p/cmdline")" = "sh /opt/lab/m8-slo.sh " ] &&
+	tr '\0' ' ' 2>/dev/null <"/proc/$p/cmdline" | grep -qE '^((/usr)?/bin/)?(da)?sh /opt/lab/m8-slo\.sh $' &&
 		[ $(($(date +%s) - ts)) -lt 5 ] && echo "$p"
 }
 
-if [ "${1:-}" = monitor ]; then
+case "${1:-}" in
+monitor)
 	monitor >/dev/null
 	exit
-fi
+	;;
+live)
+	live
+	exit
+	;;
+esac
 
 v=NA
 if p=$(monitor) && [ "$(ps -o etimes= -p "$p" | tr -d ' ')" -ge 299 ]; then
@@ -38,4 +48,5 @@ if p=$(monitor) && [ "$(ps -o etimes= -p "$p" | tr -d ' ')" -ge 299 ]; then
 else
 	echo "no SLO monitor with a full window behind $f" >&2
 fi
+[ "$v" = NA ] || live || v=NA
 printf 'slo_good_pct=%s' "$v"

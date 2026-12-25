@@ -1,7 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# SLO monitor on the client: one sample a second, the last 300 kept in memory and written to slo.ring.
-# slo.why says what each bad sample failed; slo.ofo logs "<epoch> <segments that arrived out of order>".
+# SLO monitor on c1: one sample a second; "once" takes a single sample.
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 K=8
@@ -20,17 +19,8 @@ trim() {
 	tail -n 300 "$1" >"$1.tmp" && mv "$1.tmp" "$1"
 }
 
-mkdir -p "$dir"
-# one monitor only
-exec 9>"$dir/slo.lock"
-flock -n 9 || {
-	echo "m8-slo: already running" >&2
-	exit 1
-}
-: >"$dir/slo.why"
-: >"$dir/slo.ofo"
-ring=
-while :; do
+# one sample: sets r to what failed (empty when good) and d to the out-of-order count
+sample() {
 	r=
 	a=$(timeout 1 getent ahostsv4 api.lab.internal | awk 'NR == 1 { print $1 }')
 	[ "$a" = "$want" ] || r="$r dns"
@@ -48,6 +38,27 @@ while :; do
 	*) r="$r path" ;;
 	esac
 	[ "$d" -le "$K" ] || r="$r ofo"
+}
+
+if [ "${1:-}" = once ]; then
+	sample
+	[ -z "$r" ] && exit 0
+	echo "live sample failed:$r (out of order: $d)" >&2
+	exit 1
+fi
+
+mkdir -p "$dir"
+# one monitor only
+exec 9>"$dir/slo.lock"
+flock -n 9 || {
+	echo "m8-slo: already running" >&2
+	exit 1
+}
+: >"$dir/slo.why"
+: >"$dir/slo.ofo"
+ring=
+while :; do
+	sample
 	now=$(date +%s)
 	echo "$now $d" >>"$dir/slo.ofo"
 	trim "$dir/slo.ofo"

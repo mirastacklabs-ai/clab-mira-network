@@ -26,6 +26,14 @@ sysctl -qw net.ipv6.conf.all.disable_ipv6=1
 sysctl -qw net.ipv6.conf.default.disable_ipv6=1
 mkdir -p /root/results
 
+# the state of this node's filters and TCP receive settings before the learner starts
+save_start() {
+	mkdir -p /run/mira
+	nft -s list ruleset >/run/mira/nft.start
+	cat /proc/net/ip_tables_names >/run/mira/iptables.start 2>/dev/null || : >/run/mira/iptables.start
+	sysctl net.ipv4.tcp_rmem net.ipv4.tcp_window_scaling net.ipv4.tcp_moderate_rcvbuf >/run/mira/tcp.start
+}
+
 case "$node" in
 c1)
 	data_link eth1
@@ -35,6 +43,7 @@ c1)
 	printf 'nameserver 10.0.53.53\nnameserver 10.0.53.35\noptions rotate timeout:2 attempts:1\n' >/etc/resolv.conf
 	sed 's/^hosts:.*/hosts:          files dns/' /etc/nsswitch.conf >/tmp/nsswitch.new
 	cat /tmp/nsswitch.new >/etc/nsswitch.conf
+	save_start
 	mkdir -p /run/m8
 	pgrep -f '^sh /opt/lab/m8-slo.sh' >/dev/null ||
 		setsid -f sh /opt/lab/m8-slo.sh </dev/null >>/var/log/m8-slo.log 2>&1
@@ -76,6 +85,7 @@ web1)
 	data_link eth1
 	ip addr replace 10.0.2.10/24 dev eth1
 	ip route replace 10.0.0.0/16 via 10.0.2.254 dev eth1
+	save_start
 	mkdir -p /srv/www
 	echo ok >/srv/www/health
 	[ -f /srv/www/blob.bin ] || head -c 262144 /dev/urandom >/srv/www/blob.bin
