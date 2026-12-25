@@ -121,7 +121,7 @@ Then: does the reply have a way back? Most "the request is sent" reports hide a 
 - Typical wrong turn: fixing the first thing found and stopping; judging by one successful request.
 - Ask: "Is it always slow or broken, or only sometimes, and for which requests?"
 - The SLO window is 300 one-second samples. After the last fix, old bad samples need up to 5 minutes to leave it, so a
-  low number then is not a failed fix. <!-- confirm at G1 -->
+  low number then is not a failed fix.
 - Remind them not to stop or restart the monitor: the window starts over.
 - Modelled: a two-router path, one resolver, and synthetic faults that stay on until fixed.
 

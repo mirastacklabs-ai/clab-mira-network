@@ -86,13 +86,13 @@ Checks: `t1-leaf1`, `t2-leaf2`, `t2-auth`, `t3-ecmp`, `t3-ping`, `t3-loop`.
 | Explanation | Says which parameter was wrong on each | Separates BGP table, zebra selection and kernel FIB | Explains per-flow hashing and `maximum-paths` |
 | Evidence | `m7-fabric.txt` on h1 has `spine_as` and `spines_seen` (`t3-loop`) | Shows the traceroutes that reach both spines | Uses the healthy session as a reference in the account |
 
-## M8: `m8-troubleshooting` <!-- confirm at G1 -->
+## M8: `m8-troubleshooting`
 
-Checks: `t1-dns`, `t2-loss`, `t3-big`, `t3-wan`, `t3-hosts`, `t4-slo`, `t4-report`.
+Checks: `t1-dns`, `t2-loss`, `t3-big`, `t3-wan`, `t3-wan-r1`, `t3-edge`, `t3-hosts`, `t3-c1`, `t4-slo`, `t4-report`.
 
 | Criterion | 1 pass | 2 merit | 3 distinction |
 |---|---|---|---|
 | Diagnosis | Finds all three causes | Records the tool that confirmed each | Shows an order of attack and what was ruled out |
-| Fix | All checks pass, WAN MTU and hosts untouched | Verifies each fix before the next | Says what side effects each shortcut would have had |
+| Fix | All checks pass: WAN MTU, hosts and r2's filtering kept | Verifies each fix before the next | Says what side effects each shortcut would have had |
 | Explanation | One cause and fix per symptom | States a mechanism for each, not a symptom | Says why "intermittent" hid the cause, and how to alert on it |
 | Evidence | `m8-incident.txt` on c1 has `cause_1`–`cause_3`, `fix_1`–`fix_3` (`t4-report`) | Quotes the measurement behind each cause | Explains the sample conditions from `slo.why` |

@@ -32,13 +32,15 @@
 
 ## Checks
 
-Values are what each check prints in the broken lab and after the fix, measured on arm64 (colima-mira).
+Values are what each check prints in the broken lab and after the fix, measured on arm64 (colima-mira) unless marked
+CI. The CI probe (run 51843342286, amd64 and arm64, 5 deploys each) ran lab commit 57a2d71, before the review fixes:
+later commits changed guards and the t2 limit.
 
 ### t1-dns
 
 Ten `getent ahostsv4` lookups in a row, each cut off at 1 s. Also needs: every `nameserver` is `10.0.53.53` and it is
 reached through r1, `hosts:` has `dns`, `/etc/hosts` has no `api.lab.internal` line, and `dig` answers `10.0.2.10`.
-`NA` when the lookups are fast but one of these is false. Broken: `slow_lookups` 3 to 5. Fixed: 0. A lookup is slow
+`NA` when the lookups are fast but one of these is false. Broken: `slow_lookups` 3 to 5. Fixed: 0 (the same in CI on both architectures). A lookup is slow
 when rotation starts it at the dead server: it then takes 1 or 2 s.
 
 ### t2-loss
@@ -46,8 +48,9 @@ when rotation starts it at the dead server: it then takes 1 or 2 s.
 Three downloads of `blob.bin` with a small MSS, so the MTU fault does not stall them, and the growth of
 `TcpExtTCPOFOQueue` on c1. `NA` when a transfer is incomplete or did not arrive on eth1 through r1. The counter is
 c1's, so the monitor's transfers during the check are part of the measurement. Threshold: under
-20. Broken (loss on): 90 to 236 over 20 runs. Fixed: 0 to 2 over 9 runs. Loss made another way (an `nft` drop on a
-router) still fails: measured 121 with a drop on r1's forward chain.
+20. Broken (loss on): 123 and 154 to 207 over 6 runs. Fixed: 0 to 6 over 6 runs. CI, with the earlier socket buffer:
+broken 104 to 177, fixed 0, over 5 runs of each per architecture. Loss made another way (an `nft` drop on a router) still
+fails: measured 121, with the earlier buffer, with a drop on r1's forward chain.
 
 ### t3-big
 
@@ -93,14 +96,18 @@ resolves in under 1 s, the file arrives over eth1 through r1 within 3 s, and at 
 The monitor keeps the ring in memory and rewrites the file every second, so editing the file does not help.
 
 Per-sample out-of-order counts (`/run/m8/slo.ofo`): broken (name and MTU fixed, loss on), 64 of 65 samples 17 to 93 and one 0; fixed, 296 of 300
-samples 0, three 1 and one 5.
+samples 0, three 1 and one 5. CI, fixed, 1500 samples per architecture: at most 4 (amd64) and 3 (arm64). The broken
+margin of the per-sample limit of 8 comes from the arm64 loss-only figures above (17 to 93); CI did not measure that
+state.
 
 Good share: broken `0.0` to `1.3` (all samples bad while the MTU is blocked; loss alone leaves about 1 good sample in
-65); fixed, `100.0` over a full window.
+65); fixed, `100.0` over a full window (CI: 100.0 in 5 windows per
+architecture). CI could not measure a full broken window: a broken sample takes about 4.4 s, so after 310 s the window
+is partial and the check prints `NA`, which fails as intended.
 
-Margin (plan section 5), as bad samples of 300 with a limit of 30: fixed, 0; broken, about half (estimated from the lookup timings) with only the name
-fault left (every other lookup slow) and about 295 with only loss left. The per-sample limit of 8 rests on arm64
-values; amd64 per-sample values: pending (CI probe).
+Margin (plan section 5), as bad samples of 300 with a limit of 30: fixed, 0; broken with only the name fault left,
+about half (an estimate from the lookup timings, not a measurement; every other lookup slow); broken with only loss
+left, about 295.
 
 ### t4-report
 
