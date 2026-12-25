@@ -1,11 +1,13 @@
 # clab-mira-network — Engineering Plan
 
 ## 1. Purpose
+
 Containerlab labs for Linux and data-centre networking: L2/L3, DNS, TCP,
 MTU, netfilter/conntrack and BGP fabrics, taught by fixing faults.
 It is the networking prerequisite for clab-mira-rdma.
 
 ## 2. Outcomes
+
 - Trace a packet: interface → route → ARP → wire
 - Debug DNS end to end (nsswitch, resolv.conf, resolver)
 - Read TCP state, retransmits and backlog with ss and tcpdump
@@ -13,6 +15,7 @@ It is the networking prerequisite for clab-mira-rdma.
 - Build and troubleshoot a BGP leaf-spine fabric with FRR
 
 ## 3. Real vs Modelled
+
 | Real | Modelled / Limited |
 |---|---|
 | Linux network stack, netns, veth, tc, nftables, conntrack | Link speed (veth, VM-bound) |
@@ -20,11 +23,13 @@ It is the networking prerequisite for clab-mira-rdma.
 | tc netem loss/delay/reorder | WAN conditions |
 
 ## 4. Depends On
+
 - mira-lab-core >= C2
 - Reuses the topodash overlay where FRR nodes export interface counters (needs core F5)
 - FRR is already used in clab-mira-rdma m10 (`labs/m10-troubleshooting/frr`): reuse its image and config patterns
 
 ## 5. course.yaml
+
 ```yaml
 id: network
 title: Linux & DC Networking
@@ -37,6 +42,7 @@ telemetry: {exporters: [host], dashboards: dashboards/}
 ```
 
 ## 6. Lab Catalog
+
 | Folder | Module | Title | Level | Fault (topology `exec:`) | Key checks |
 |---|---|---|---|---|---|
 | m1-interfaces-routes | M1 | Interfaces, routes, ARP | L1 | Wrong default route / missing IP | End-to-end ping |
@@ -49,10 +55,12 @@ telemetry: {exporters: [host], dashboards: dashboards/}
 | m8-troubleshooting | M8 | Incident: intermittent timeouts | L4 | m2 + m4 + m5 combined | All health checks pass 5 min |
 
 ## 7. Telemetry
+
 Host exporter: interface counters, TCP retransmits, listen drops, conntrack count.
 Topology overlay: generalise topodash from `mira_port_*` to host/FRR interface counters (core F5).
 
 ## 8. Milestones
+
 | Milestone | Scope | Exit criteria |
 |---|---|---|
 | W0 | Repo, course.yaml, m1, m2 | Smoke green |
@@ -62,6 +70,7 @@ Topology overlay: generalise topodash from `mira_port_*` to host/FRR interface c
 | W4 | Instructor kit; link into clab-mira-rdma as `requires: [network]` | — |
 
 ## 9. Risks
+
 | Risk | Mitigation |
 |---|---|
 | Overlap with clab-mira-rdma fabric labs | Network = L3/TCP foundations; RDMA = lossless/congestion. Shared FRR image only |
