@@ -15,6 +15,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - id: plan
+        shell: python
+        run: |
+          import json, os
+          # The one list of probed labs (lab: parallel shards of its 5 deploys); each needs .github/probe/<lab>.sh.
+          labs = {"m4-loss-retransmits": 1, "m6-conntrack-firewall": 1, "m8-troubleshooting": 5}
+          jobs = [{"lab": lab, "arch": arch, "shard": i + 1,
+                   "runs": " ".join(str(r) for r in range(1, 6) if (r - 1) % n == i)}
+                  for lab, n in labs.items() for arch in ("amd64", "arm64") for i in range(n)]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write("matrix=" + json.dumps({"include": jobs}) + "\n")
+
   image:
     name: image (${{ matrix.arch }})
     runs-on: ${{ matrix.os }}
@@ -45,16 +63,13 @@ jobs:
           if-no-files-found: error
 
   probe:
-    name: probe ${{ matrix.lab }} (${{ matrix.arch }})
-    needs: image
+    name: probe ${{ matrix.lab }} (${{ matrix.arch }} ${{ matrix.shard }})
+    needs: [plan, image]
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix:
-        # The one list of probed labs: each needs .github/probe/<lab>.sh.
-        lab: [m3-tcp-backlog]
-        arch: [amd64, arm64]
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,29 +96,40 @@ jobs:
           done
           lsmod | grep -E '^(sch_netem|nf_conntrack|nf_tables|nft_ct|tcp_diag|inet_diag) ' || true
       - run: make dev-mira
-      - name: Measure broken and fixed on 5 deploys
+      - name: Measure broken and fixed on independent deploys
         env:
           LAB: ${{ matrix.lab }}
           ARCH: ${{ matrix.arch }}
+          SHARD: ${{ matrix.shard }}
+          RUNS: ${{ matrix.runs }}
         run: |
           export MIRA_LAB_HOME="$RUNNER_TEMP/mira-home"
           .dev/mira course add ./
-          out="probe-$LAB-$ARCH.txt"
+          out="probe-$LAB-$ARCH-$SHARD.txt"
+          # Per-lab hook: seconds to wait in each state before measuring. m8 needs a full 300 s SLO window.
+          case "$LAB" in
+            m8-*) settle=310 ;;
+            *) settle=5 ;;
+          esac
           : > "$out"
           log() { echo "$*" | tee -a "$out"; }
           measure() {
             log "state=$1 run=$2 arch=$ARCH"
-            P="clab-mira-network-$LAB" sh ".github/probe/$LAB.sh" 2>&1 | tee -a "$out"
+            STATE="$1" P="clab-mira-network-$LAB" sh ".github/probe/$LAB.sh" 2>&1 | tee -a "$out"
             rc=${PIPESTATUS[0]}
             [ "$rc" = 0 ] || log "error=measure_$1_rc_$rc"
+            case "$LAB" in
+              # every per-sample out-of-order count of the window, for the "bad sample" limit
+              m8-*) log "ofo_list=$(docker exec "clab-mira-network-$LAB-c1" sh -c 'tail -n 300 /run/m8/slo.ofo' | awk '{ printf "%d,", $2 }')" ;;
+            esac
           }
           set +e
-          for run in 1 2 3 4 5; do
+          for run in $RUNS; do
             if .dev/mira lab start "network/$LAB"; then
-              sleep 5
+              sleep "$settle"
               measure broken "$run"
               if .dev/mira lab solution --apply --yes; then
-                sleep 5
+                sleep "$settle"
                 measure fixed "$run"
               else
                 log "error=solution run=$run"
@@ -118,5 +144,5 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: probe-${{ matrix.lab }}-${{ matrix.arch }}
-          path: probe-${{ matrix.lab }}-${{ matrix.arch }}.txt
+          name: probe-${{ matrix.lab }}-${{ matrix.arch }}-${{ matrix.shard }}
+          path: probe-${{ matrix.lab }}-${{ matrix.arch }}-${{ matrix.shard }}.txt
