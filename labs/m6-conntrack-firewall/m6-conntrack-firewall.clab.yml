@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+# M6: a client, a stateful firewall router and a server. Faults start in files/start.sh (spoilers).
+name: m6-conntrack-firewall
+topology:
+  defaults:
+    kind: linux
+    image: ghcr.io/mirastacklabs-ai/mira-network-node:0.1.0
+    image-pull-policy: IfNotPresent
+    binds:
+      - files:/opt/lab:ro
+  nodes:
+    cl:
+      exec:
+        - sh /opt/lab/start.sh cl
+    fw:
+      exec:
+        - sh /opt/lab/start.sh fw
+    sv:
+      exec:
+        - sh /opt/lab/start.sh sv
+  links:
+    - endpoints: ["cl:eth1", "fw:eth1"]
+      mtu: 1500
+    - endpoints: ["fw:eth2", "sv:eth1"]
+      mtu: 1500
