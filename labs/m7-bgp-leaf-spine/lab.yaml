@@ -1,0 +1,144 @@
+# SPDX-License-Identifier: Apache-2.0
+id: m7-bgp-leaf-spine
+module: M7
+title: BGP leaf-spine
+summary: Bring up an eBGP leaf-spine fabric and get traffic across both spines.
+topology: m7-bgp-leaf-spine.clab.yml
+telemetry: false
+ready:
+  timeout: 180s
+  probes:
+    - node: spine1
+      cmd: 'test -f /run/mira/ready && vtysh -c "show version" >/dev/null'
+    - node: spine2
+      cmd: 'test -f /run/mira/ready && vtysh -c "show version" >/dev/null'
+    - node: leaf1
+      cmd: >-
+        test -f /run/mira/ready && vtysh -c "show bgp summary json" |
+        jq -e '.ipv4Unicast.peers["10.255.1.1"].state == "Established"' >/dev/null
+    - node: leaf2
+      cmd: >-
+        test -f /run/mira/ready && vtysh -c "show bgp summary json" |
+        jq -e '.ipv4Unicast.peers["10.255.4.1"].state == "Established"' >/dev/null
+    - node: h1
+      cmd: 'test -f /run/mira/ready && ping -c1 -W1 10.0.1.254 >/dev/null'
+    - node: h2
+      cmd: 'test -f /run/mira/ready && ping -c1 -W1 10.0.2.254 >/dev/null'
+tasks:
+  - id: t1
+    title: Fix the session with the wrong AS
+  - id: t2
+    title: Fix the session that never starts
+  - id: t3
+    title: Use both spines
+checks:
+  - id: t1-leaf1
+    task: t1
+    desc: leaf1 has both spine sessions Established, with AS 65000, and receives routes on each
+    node: leaf1
+    cmd: sh /opt/lab/check-sessions.sh leaf1_up 10.255.1.1 10.255.2.1
+    expect:
+      number: {regex: '^leaf1_up=([0-9]+)', op: "==", value: 2}
+    hints:
+      - "Compare the two neighbours in `vtysh -c 'show bgp summary'` on leaf1."
+      - "Read `show bgp neighbors 10.255.2.1`: the last reset and its notification say what the two ends disagree on."
+  - id: t2-leaf2
+    task: t2
+    desc: leaf2 has both spine sessions Established and receives routes on each
+    node: leaf2
+    cmd: sh /opt/lab/check-sessions.sh leaf2_up 10.255.3.1 10.255.4.1
+    expect:
+      number: {regex: '^leaf2_up=([0-9]+)', op: "==", value: 2}
+    hints:
+      - "The session never reaches OpenSent, so BGP logs no error. What has to work below BGP?"
+      - >-
+        Capture `tcpdump -ni eth3 -v port 179` on leaf2 and look at the TCP options, then compare
+        the neighbour settings on leaf2 with those on the spine at the other end.
+  - id: t2-auth
+    task: t2
+    desc: leaf2 still authenticates both spine sessions
+    node: leaf2
+    cmd: sh /opt/lab/check-auth.sh
+    expect:
+      number: {regex: '^auth_kept=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "Removing authentication is not a fix: both ends need the same key."
+      - "Look at `neighbor ... password` lines in the running config of leaf2 and spine1."
+  - id: t3-ecmp
+    task: t3
+    desc: BGP installs two next hops for h2's subnet on leaf1, one per spine
+    node: leaf1
+    cmd: sh /opt/lab/check-ecmp.sh
+    expect:
+      number: {regex: '^paths=([0-9]+)', op: "==", value: 2}
+    hints:
+      - "`show ip bgp 10.0.2.0/24` on leaf1 lists the paths BGP knows. Compare with `ip route show 10.0.2.0/24`."
+      - "Both paths are equal. Look at what limits how many BGP may hand to the kernel."
+  - id: t3-ping
+    task: t3
+    desc: h1 gets replies from h2 across the fabric
+    node: h1
+    cmd: sh /opt/lab/check-ping.sh
+    expect:
+      number: {regex: '^received=([0-9]+)', op: ">=", value: 4}
+    hints:
+      - "Both leaves must have a route to the other host subnet: read `ip route` on each."
+      - "Finish tasks 1 and 2 first, then trace from h1 with `traceroute -n 10.0.2.1`."
+  - id: t3-loop
+    task: t3
+    desc: the fabric facts are saved on h1 and traffic reaches leaf2's loopback over both spines
+    node: h1
+    cmd: sh /opt/lab/check-fabric.sh
+    expect:
+      number: {regex: '^fabric_ok=([0-9]+)', op: "==", value: 1}
+    hints:
+      - "Write `spine_as=` and `paths=` to /root/results/m7-fabric.txt on h1, using what leaf1 shows."
+      - >-
+        Run `traceroute -n -p <port> 10.254.0.12` from h1 with several ports: the second hop
+        shows which spine each flow takes.
+solution:
+  - task: t1
+    node: leaf1
+    timeout: 120s
+    cmd: |-
+      vtysh -c 'conf t' -c 'router bgp 65001' -c 'neighbor 10.255.2.1 remote-as 65000' -c 'end' -c 'write memory'
+      for i in $(seq 1 90); do
+        out=$(sh /opt/lab/check-sessions.sh leaf1_up 10.255.1.1 10.255.2.1 2>/dev/null)
+        [ "$out" = leaf1_up=2 ] && exit 0
+        sleep 1
+      done
+      vtysh -c 'show bgp summary'; ip route; exit 1
+  - task: t2
+    node: leaf2
+    timeout: 120s
+    cmd: |-
+      vtysh -c 'conf t' -c 'router bgp 65002' -c 'neighbor 10.255.3.1 password fabric1' -c 'end' -c 'write memory'
+      for i in $(seq 1 90); do
+        out=$(sh /opt/lab/check-sessions.sh leaf2_up 10.255.3.1 10.255.4.1 2>/dev/null)
+        [ "$out" = leaf2_up=2 ] && exit 0
+        sleep 1
+      done
+      vtysh -c 'show bgp summary'; ip route; exit 1
+  - task: t3
+    node: leaf1
+    timeout: 120s
+    cmd: |-
+      vtysh -c 'conf t' -c 'router bgp 65001' -c 'address-family ipv4 unicast' -c 'maximum-paths 4' \
+        -c 'end' -c 'write memory'
+      for i in $(seq 1 90); do
+        out=$(sh /opt/lab/check-ecmp.sh 2>/dev/null)
+        [ "$out" = paths=2 ] && exit 0
+        sleep 1
+      done
+      vtysh -c 'show bgp summary'; vtysh -c 'show ip bgp 10.0.2.0/24'; ip route; exit 1
+  - task: t3
+    node: h1
+    timeout: 120s
+    cmd: |-
+      printf 'spine_as=65000\npaths=2\n' > /root/results/m7-fabric.txt
+      for i in $(seq 1 30); do
+        out=$(sh /opt/lab/check-fabric.sh 2>/dev/null)
+        [ "$out" = fabric_ok=1 ] && ping -c2 -W1 10.0.2.1 >/dev/null 2>&1 && exit 0
+        sleep 2
+      done
+      sh /opt/lab/check-fabric.sh 2>&1; ip route; traceroute -n 10.254.0.12; exit 1
