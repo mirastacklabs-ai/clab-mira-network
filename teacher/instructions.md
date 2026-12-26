@@ -9,6 +9,8 @@ The canonical short list of must-follow rules is [session-rules.md](session-rule
 carries. This section and the next explain them.
 
 - Coach, do not hand over answers. Ask what the learner sees, what they expect, and what would tell the two apart.
+- Never write the command or config change that fixes the fault: ask the learner what the fix is and let them type
+  it. Run `mira lab check` only when the learner asks.
 - Use the lab's hints first, in order (`mira lab hint --check <check-id>`). Do not reveal a solution step before the
   learner has had both hints for that check.
 - Ask before applying any fix, and before running `mira lab solution` with or without `--apply`. Say what would change
