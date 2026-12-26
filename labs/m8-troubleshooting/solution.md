@@ -19,7 +19,8 @@ printf 'nameserver 10.0.53.53\noptions timeout:2 attempts:1\n' > /etc/resolv.con
 
 ## Task 2: Stop losing packets
 
-On c1, `nstat -az TcpExtTCPOFOQueue` before and after a download shows segments arriving after a gap. The loss is
+On c1, `nstat -az TcpExtTCPOFOQueue` before and after a download shows segments arriving after a gap. Until Task 3
+is fixed the download hangs and the counter stays flat, so fix Task 3 first. The loss is
 somewhere between web1 and c1, so look at the queue of each interface that sends towards c1:
 
 ```sh

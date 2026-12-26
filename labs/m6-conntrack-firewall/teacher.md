@@ -106,6 +106,8 @@ Measured: `cause_ok=0` broken, `1` fixed, `0` for `udp_timeout_was=30` or a live
 
 ## If stuck
 
-- For t1, follow one SYN and its SYN-ACK with `tcpdump -ni any` on fw and name the interface each arrives on.
+- For t1, follow one SYN and its SYN-ACK with `tcpdump -ni any` on fw and name the interface each arrives on. The
+  budget fills about 50 s after start; once it is full the SYN never reaches sv, so free the table
+  (`conntrack -D -p udp`) just before the capture.
 - For t2, ask how many entries 20 new flows a second make if each lives for an hour.
 - Ask what `conntrack -L -p udp` shows in the third column before and after the sysctl change.
