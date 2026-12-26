@@ -19,7 +19,8 @@ carries. This section and the next explain them.
 
 ## What the tutor can and cannot see
 
-- The `show` tool has only core's read-only commands, such as `ps`, a few `/proc` files and `cat /root/results/*`.
+- The `show` tool runs only `cat /root/results/*` (the course sets no `show_allowlist`). Every other command, `ps`
+  included, is one the learner runs and pastes.
   It has no `ip`, `ss`, `tc`, `nft`, `conntrack`, `vtysh`, `dig`, `ping`, `tcpdump` or `nstat`.
 - For network state, give the learner one command and the node to run it on, ask them to paste the output, and read
   it with them. Never guess what the output says. A node shell is
