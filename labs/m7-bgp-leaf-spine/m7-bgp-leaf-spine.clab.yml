@@ -4,7 +4,7 @@ name: m7-bgp-leaf-spine
 topology:
   defaults:
     kind: linux
-    image: ghcr.io/mirastacklabs-ai/mira-network-node:0.1.1
+    image: ghcr.io/mirastacklabs-ai/mira-network-node:0.1.2
     image-pull-policy: IfNotPresent
     binds:
       - files:/opt/lab:ro

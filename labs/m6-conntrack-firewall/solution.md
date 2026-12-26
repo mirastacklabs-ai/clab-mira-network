@@ -4,21 +4,24 @@ Open a node with `docker exec -it clab-mira-network-m6-conntrack-firewall-<node>
 
 ## Task 1: Let the replies back
 
-On fw, `tcpdump -ni any port 8080` shows the SYN reaching sv and the SYN-ACK coming back in on `eth2` but never
-leaving `eth1`. The established rule matches `iif "eth1"` only:
+The budget fills about 50 s after the lab starts. From then on fw drops every new SYN before it reaches sv, and the
+`budget` counter rises. Free the table first, then capture before it fills again:
+
+```sh
+conntrack -D -p udp
+tcpdump -ni any port 8080     # while cl runs curl: the SYN-ACK comes back in on eth2 and never leaves eth1
+```
+
+The established rule matches `iif "eth1"` only:
 
 ```sh
 nft -a list chain inet filter forward     # note the handle of the established rule
 nft replace rule inet filter forward handle <N> ct state established,related counter name established accept
-```
-
-If the budget is used up (the `budget` counter rises), new connections are still dropped. Free the table and go on
-to Task 2 before it fills again:
-
-```sh
-conntrack -D -p udp
+conntrack -D -p udp                       # again, if the budget has filled since
 curl --max-time 3 http://10.0.2.1:8080/   # on cl: m6-web ok
 ```
+
+Go on to Task 2 before the table fills again.
 
 ## Task 2: Stop the table filling
 

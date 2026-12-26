@@ -50,7 +50,7 @@ checks:
     expect:
       number: {regex: '^ofo=([0-9]+)', op: "<", value: 20}
     hints:
-      - "Which counter on the receiver says that a segment arrived after a missing one? Compare `nstat -az TcpExtTCPOFOQueue` before and after a download."
+      - "Which counter on the receiver says that a segment arrived after a missing one? Compare `nstat -az TcpExtTCPOFOQueue` before and after a download. If the download hangs, do task 3 first."
       - "The receiver can say that segments go missing, not where. Which queue on the path keeps a drop count? Look on each router with `tc -s qdisc`."
   - id: t3-big
     task: t3
