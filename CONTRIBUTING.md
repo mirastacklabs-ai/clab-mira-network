@@ -6,9 +6,9 @@ The plan and the lab briefs are in `docs/plans/`. The lab contract in the plan b
 ## Rules
 
 - Tools run in containers; install nothing on the host. `make dev-mira` downloads `mira` into the gitignored `.dev/`.
-- Labs run on the docker context `colima-mira`; lint and image builds use `colima`. Never start, stop or edit a
-  Colima profile.
-- At most 2 labs of this course run at once (the VM is shared): take a slot, below.
+- Labs run on the course's own VM: Colima profile `mira-network`, docker context `colima-mira-network` (4 CPUs,
+  4 GiB). Lint and image builds use `colima`. Don't change another course's Colima profile.
+- At most 2 labs run at once on that VM, and never two of the timing labs (m3, m4, m6, m8): take a slot, below.
 - Stage files by name and sign off commits (`git commit -s`).
 - An author edits only `labs/<their lab>/` (the instructor kit: `teacher/`). Shared files (`images/`, `Makefile`,
   `course.yaml`, `.github/`, root docs) change through the course controller.
@@ -25,7 +25,7 @@ git -C /Users/aarvee/repos/github/public/clab-mira-network worktree add \
   /Users/aarvee/repos/github/public/clab-mira-network-wt/<lab> -b lab/<lab> w0-w4
 cd /Users/aarvee/repos/github/public/clab-mira-network-wt/<lab>
 make dev-mira                                  # download to .dev/, not an install
-export MIRA_LAB_HOME="$PWD/.dev/home" MIRA_DOCKER_CONTEXT=colima-mira
+export MIRA_LAB_HOME="$PWD/.dev/home" MIRA_DOCKER_CONTEXT=colima-mira-network
 .dev/mira course add ./                        # again after every edit, with the lab stopped
 
 # take a VM slot

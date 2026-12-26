@@ -36,9 +36,10 @@ Lab briefs: `docs/plans/labs/mN.md`. Instructor kit: `teacher/`. Reference cours
 - `make lint` runs all checks; `make dev-mira` downloads core v0.2.0 into `.dev/mira` (checksum verified).
 - After every lab edit: `.dev/mira course add ./`, or verify tests the old installed copy.
 - `MIRA_LAB_HOME` must be under `$HOME` (Colima mounts only `$HOME`); use `.dev/<name>-home`, never `~/.mira-lab`.
-- Labs run only on `--context colima-mira` (shared with other courses): at most 2 of this course's labs at once, via
-  the slot locks in `.dev/vm-slots/` (plan Global Constraints). Never start, stop or modify a Colima profile.
-- Verify: `.dev/mira lab verify <lab-id> --course network --context colima-mira --verbose`; `--all` for the gate.
+- Labs run on the course's own VM: Colima profile `mira-network`, context `--context colima-mira-network` (4 CPUs,
+  4 GiB; created with `--activate=false`). At most 2 labs at once, never two timing labs (m3, m4, m6, m8), via the
+  slot locks in `.dev/vm-slots/`. Stop the VM when no work is running. Never touch another course's Colima profile.
+- Verify: `.dev/mira lab verify <lab-id> --course network --context colima-mira-network --verbose`; `--all` for the gate.
 - CI: lint, then the image on amd64 and arm64, then a replay of every lab on ubuntu-24.04 and ubuntu-24.04-arm.
 - `lab verify` names its containers `mira-verify-*` (`lab start` uses `clab-mira-network-<lab>-<node>`) and hides
   solution stdout when the lab passes. CI steps run under `bash -e`: background samplers need `set +e`.
